@@ -22,6 +22,9 @@ from modules.breed_regional import (
     pokemon_form_valid, breed_target_allowed, form_display_name,
 )
 from modules.hype_membership_rules import BASIC_ROLE, role_requires_active_clan, selectable_roles
+from modules.hype_multi_roles import (MAX_ADDITIONAL_ROLES, RESERVED_ADDITIONAL,
+                                     can_add_secondary, combine_permissions,
+                                     read_secondary_roles)
 from modules.hype_housing_status import preencher_situacao_moradia
 from modules.hype_tournament_formats import formatos_disponiveis, obter_formato, regulamento_congelado
 
@@ -164,7 +167,7 @@ def cabecalhos_seguranca(response):
 # ============================================================================
 
 def obter_permissoes_usuario(email):
-    """Busca as permissões do cargo atual do usuário logado."""
+    """União positiva do cargo principal e extras; somente para membros HYPE ativos."""
     if not email:
         return {}
     
@@ -189,6 +192,14 @@ def obter_permissoes_usuario(email):
         # CORREÇÃO: Removeu .single() para evitar falhas de cache
         res_perm = supabase.table('permissoes_cargos').select('*').eq('cargo_id', cargo_id).execute()
         permissoes = dict(res_perm.data[0]) if res_perm.data else {}
+        extras = read_secondary_roles(supabase, email)
+        if extras:
+            rows_extra = (supabase.table('permissoes_cargos').select('*')
+                          .in_('cargo_id', extras).execute().data or [])
+            # Cargos adicionais não concedem a permissão crítica de administrar cargos.
+            rows_extra = [{key: value for key, value in row.items()
+                           if key != 'pode_gerenciar_cargos'} for row in rows_extra]
+            permissoes = combine_permissions(permissoes, rows_extra)
         # Qualquer conta autenticada pode fazer pedidos Breed. A filiação HYPE
         # e os cargos continuam controlando fila, assumir e administração.
         # Mesmo que uma configuração antiga do cargo marque False, pedidos
@@ -3961,10 +3972,32 @@ def admin_cargos():
 
     # O vínculo com o clã é independente do cargo cadastrado.
     membros_ativos = {m.get('usuario_email') for m in _safe_table('membros_hype', 'usuario_email,ativo', ativo=True)}
+    # Mostra roles complementares no mesmo painel, sem tocar no principal.
+    extras_por_email = {}
+    try:
+        extra_rows = (supabase.table('usuarios_cargos_adicionais')
+                      .select('usuario_email,cargo_id').limit(5000).execute().data or [])
+        for entry in extra_rows:
+            extras_por_email.setdefault(entry['usuario_email'], set()).add(entry['cargo_id'])
+    except Exception as exc:
+        print(f'[admin_cargos] Erro ao consultar cargos adicionais: {exc}')
+        flash('Cargos adicionais indisponíveis. Verifique a migração no Supabase.', 'erro')
+    nomes_cargos = {c['id']: c['nome_cargo'] for c in cargos}
+    perm_cargos = _safe_table('permissoes_cargos', 'cargo_id,pode_gerenciar_cargos')
+    ids_admin = {p.get('cargo_id') for p in perm_cargos if p.get('pode_gerenciar_cargos')}
+    cargos_adicionaveis = [c for c in cargos
+                          if c.get('id') not in RESERVED_ADDITIONAL
+                          and c.get('id') not in ids_admin
+                          and c.get('id') != 'lider']
     for u in usuarios:
         u['hype_ativo'] = u.get('email') in membros_ativos
+        u['cargos_adicionais'] = [
+            {'id': code, 'nome': nomes_cargos.get(code, code)}
+            for code in sorted(extras_por_email.get(u.get('email'), set()))
+        ]
     moradia_resumo = _carregar_moradia_admin(usuarios)
     return render_template('admin_cargos.html', usuarios=usuarios, cargos=cargos,
+                           cargos_adicionaveis=cargos_adicionaveis,
                            moradia_resumo=moradia_resumo, moradia_tabela='hype-cargos-tabela')
 
 
@@ -4017,6 +4050,66 @@ def criar_novo_cargo():
     except Exception as e:
         flash(f'Erro ao criar cargo: {e}', 'erro')
 
+    return redirect(url_for('admin_cargos'))
+
+
+@app.route('/admin/cargos/adicional/<path:email_usuario>', methods=['POST'])
+@login_required
+def alterar_cargo_adicional(email_usuario):
+    """Anexa ou retira cargo sem substituir o principal e sem conceder autoelevação."""
+    admin_email = session.get('usuario_email')
+    if not obter_permissoes_usuario(admin_email).get('pode_gerenciar_cargos', False):
+        flash('Sem permissão para gerenciar cargos adicionais.', 'erro')
+        return redirect(url_for('painel'))
+    if email_usuario == admin_email:
+        flash('Por segurança, não é permitido alterar seus próprios cargos adicionais.', 'erro')
+        return redirect(url_for('admin_cargos'))
+    acao = (request.form.get('acao') or '').strip()
+    adicional = (request.form.get('cargo_adicional') or '').strip()
+    if acao not in {'adicionar', 'remover'} or not adicional or len(adicional) > 100:
+        flash('Ação ou cargo adicional inválido.', 'erro')
+        return redirect(url_for('admin_cargos'))
+    try:
+        usuarios = (supabase.table('usuarios_clan').select('email,cargo')
+                    .eq('email', email_usuario).limit(1).execute().data or [])
+        if len(usuarios) != 1:
+            flash('Jogador não encontrado.', 'erro')
+            return redirect(url_for('admin_cargos'))
+        principal = usuarios[0].get('cargo')
+        cargos_atuais = read_secondary_roles(supabase, email_usuario)
+        if acao == 'adicionar':
+            cargos_validos = {c.get('id') for c in
+                             selectable_roles(_safe_table('cargos', 'id,nome_cargo'))}
+            permissoes_novas = (_safe_table(
+                'permissoes_cargos', 'pode_gerenciar_cargos', cargo_id=adicional))
+            privilegio_admin = bool(
+                adicional == 'lider'
+                or (permissoes_novas and permissoes_novas[0].get('pode_gerenciar_cargos'))
+            )
+            if (adicional not in cargos_validos
+                    or not can_add_secondary(principal, adicional,
+                                             membro_hype_ativo(email_usuario),
+                                             role_is_admin=privilegio_admin)):
+                flash('Cargo não elegível. Cargos administrativos devem continuar principais.', 'erro')
+                return redirect(url_for('admin_cargos'))
+            if adicional not in cargos_atuais and len(cargos_atuais) >= MAX_ADDITIONAL_ROLES:
+                flash(f'Limite de {MAX_ADDITIONAL_ROLES} cargos adicionais por jogador.', 'erro')
+                return redirect(url_for('admin_cargos'))
+            supabase.table('usuarios_cargos_adicionais').upsert(
+                {'usuario_email': email_usuario, 'cargo_id': adicional,
+                 'atribuido_por': admin_email},
+                on_conflict='usuario_email,cargo_id').execute()
+        else:
+            # Remover é permitido inclusive após saída do clã para revogar vínculos.
+            (supabase.table('usuarios_cargos_adicionais').delete()
+             .eq('usuario_email', email_usuario).eq('cargo_id', adicional).execute())
+        registrar_log('cargo_adicional_' + acao, 'usuarios_cargos_adicionais',
+                      'usuario', email_usuario, {'cargo': adicional,
+                                                'principal_preservado': principal})
+        flash('Cargo adicional atualizado; cargo principal preservado.', 'sucesso')
+    except Exception as exc:
+        print(f'[alterar_cargo_adicional] {exc}')
+        flash('Não foi possível alterar cargos adicionais. Confira o banco.', 'erro')
     return redirect(url_for('admin_cargos'))
 
 
