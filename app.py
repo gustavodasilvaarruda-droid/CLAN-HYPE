@@ -7259,6 +7259,9 @@ def admin_membros_hype():
         try:
             existente = _safe_table('membros_hype','*',usuario_email=alvo)
             if acao == 'desativar':
+                # Evita permissões adormecidas voltarem ao reativar um antigo membro.
+                supabase.table('usuarios_cargos_adicionais').delete().eq(
+                    'usuario_email', alvo).execute()
                 if existente:
                     hoje = datetime.now(timezone.utc).date().isoformat()
                     supabase.table('membros_hype').update({
