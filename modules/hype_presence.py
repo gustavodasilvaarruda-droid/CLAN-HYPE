@@ -4,6 +4,18 @@ Version and installed-client claims are informational only and NEVER grant
 permissions to any module. No IP addresses or third-party mod lists are stored.
 """
 from datetime import datetime, timedelta, timezone
+import hmac
+import hashlib
+
+def identificador_presenca(email, segredo):
+    """Pseudônimo opaco para atualizar o painel, sem expor e-mail no HTML/JSON."""
+    email = str(email or '').strip().casefold()
+    if not email or not segredo:
+        return None
+    chave = segredo.encode('utf-8') if isinstance(segredo, str) else bytes(segredo)
+    return hmac.new(chave, ('hype-presenca:' + email).encode('utf-8'),
+                    hashlib.sha256).hexdigest()[:24]
+
 
 ONLINE_TIMEOUT = timedelta(seconds=180)
 MAX_CLIENT_VERSION = 80
