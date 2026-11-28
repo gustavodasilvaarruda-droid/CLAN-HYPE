@@ -123,5 +123,26 @@ class MultiRolesTests(unittest.TestCase):
         self.assertNotIn('update public.usuarios_clan',sql)
 
 
+    def test_cargos_responsive_layout_preserves_all_actions(self):
+        template=(ROOT/'templates/admin_cargos.html').read_text(encoding='utf-8')
+        css=(ROOT/'static/hype_multi_roles.css').read_text(encoding='utf-8')
+        self.assertIn('hype-cargos-page',template)
+        self.assertIn('hype-cargos-table-wrap',template)
+        self.assertIn('tabindex="0"',template)
+        self.assertIn('role="region"',template)
+        for label in ('Jogador', 'E-mail', 'Cargo atual / Clã',
+                      'Moradia', 'Alterar cargo', 'Cargos adicionais'):
+            self.assertIn('data-label="'+label+'"',template)
+        self.assertIn("url_for('alterar_cargo_adicional'",template)
+        self.assertIn("url_for('alterar_cargo'",template)
+        self.assertIn('hype-cargos-table-wrap:focus-visible',css)
+        self.assertIn('@media (max-width:1100px)',css)
+        self.assertIn('@media (max-width:590px)',css)
+        self.assertIn('td[data-label]::before',css)
+        self.assertIn('tr[data-player][hidden]{display:none!important}',css)
+        self.assertIn('grid-template-columns:minmax(0,1fr);gap:0',css)
+        self.assertIn('overflow-x:auto',css)
+
+
 if __name__ == '__main__':
     unittest.main()
