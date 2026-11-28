@@ -285,5 +285,77 @@ class PrivateModDownloadTests(unittest.TestCase):
         self.assertEqual(self.client.get(self.url, headers=self.auth).status_code, 503)
 
 
+class PrivateLibraryApiTests(unittest.TestCase):
+    """Real Flask bearer routes and Supabase-like storage for exact originals."""
+
+    signed_manifest = PrivateModDownloadTests.signed_manifest
+
+    def setUp(self):
+        PrivateModDownloadTests.setUp(self)
+        from modules import hype_mod_library_distribution as library
+        self.original_path = f"{MOD}/" + "a" * 32 + f"/{self.sha}.jar"
+        self.db.rows["hype_mod_release_drafts"] = [{
+            "id": DRAFT_ID,
+            "module_id": MOD,
+            "version": "2.0.0-test",
+            "sha256": self.sha,
+            "size_bytes": len(self.jar),
+            "storage_path": self.original_path,
+            "original_filename": "HYPE-POKEDEX-TESTE.jar",
+            "status": "aguardando_protecao",
+            "created_at": "2026-11-28T23:00:00+00:00",
+            "meta": {"library_upload": True},
+        }]
+        self.db.blobs[self.original_path] = self.jar
+        flag = patch.dict(os.environ, {"HYPE_PRIVATE_LIBRARY_UPDATES_ENABLED": "1"})
+        flag.start()
+        self.addCleanup(flag.stop)
+        key = patch.object(library, "_load_signing_key", return_value=self.key)
+        key.start()
+        self.addCleanup(key.stop)
+
+    def test_library_release_manifest_is_signed_and_original_unchanged(self):
+        release_list = self.client.get(self.catalogue, headers=self.auth)
+        self.assertEqual(release_list.status_code, 200)
+        self.assertEqual(len(release_list.json["releases"]), 1)
+        item = release_list.json["releases"][0]
+        self.assertEqual(item["sha256"], self.sha)
+        self.assertEqual(item["size"], len(self.jar))
+        self.assertIn("signature=", item["manifest"])
+        self.assertNotIn("storage_path", str(release_list.json))
+        downloaded = self.client.get(self.url, headers=self.auth)
+        self.assertEqual(downloaded.status_code, 200)
+        self.assertEqual(downloaded.data, self.jar)
+        self.assertIn("private", downloaded.headers["Cache-Control"])
+        self.assertEqual(self.client.get(self.url).status_code, 401)
+
+    def test_library_role_revoked_blocks_download(self):
+        self.db.rows["hype_modulos_grupos"].clear()
+        self.assertEqual(self.client.get(self.catalogue, headers=self.auth).json["releases"], [])
+        self.assertEqual(self.client.get(self.url, headers=self.auth).status_code, 403)
+
+    def test_library_role_revoked_during_file_read_blocks_bytes(self):
+        self.db.storage.on_download = lambda: self.db.rows["hype_modulos_grupos"].clear()
+        self.assertEqual(self.client.get(self.url, headers=self.auth).status_code, 403)
+
+    def test_new_upload_invalidates_old_sha(self):
+        self.db.rows["hype_mod_release_drafts"][0]["sha256"] = "f" * 64
+        self.assertEqual(self.client.get(self.url, headers=self.auth).status_code, 404)
+
+    def test_invalid_original_fails_closed(self):
+        self.db.rows["hype_mod_release_drafts"][0]["status"] = "rejeitado"
+        self.assertEqual(self.client.get(self.catalogue, headers=self.auth).status_code, 503)
+        self.assertEqual(self.client.get(self.url, headers=self.auth).status_code, 503)
+
+    def test_tampered_original_rejected(self):
+        self.db.blobs[self.original_path] = b"tampered data"
+        self.assertEqual(self.client.get(self.url, headers=self.auth).status_code, 503)
+
+    def test_new_feature_off_preserves_legacy_signed_release(self):
+        with patch.dict(os.environ, {"HYPE_PRIVATE_LIBRARY_UPDATES_ENABLED": ""}):
+            self.assertEqual(self.client.get(self.url, headers=self.auth).status_code, 200)
+            self.assertEqual(self.client.get(self.catalogue, headers=self.auth).status_code, 200)
+
+
 if __name__ == "__main__":
     unittest.main()
