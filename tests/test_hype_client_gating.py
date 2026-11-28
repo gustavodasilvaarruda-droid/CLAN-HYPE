@@ -47,6 +47,7 @@ class Database:
         ]
         self.grants = [{'modulo_codigo':'breeder','cargo_id':'membro'}]
         self.individual = []
+        self.secondary = []
 
     def table(self, name):
         tables = {
@@ -55,6 +56,7 @@ class Database:
                               'estado':'ativo','visivel':True}],
             'hype_modulos_grupos': self.grants,
             'hype_modulos_acessos': self.individual,
+            'usuarios_cargos_adicionais': self.secondary,
             'pedidos_breed': []
         }
         return Query(tables[name])
@@ -107,6 +109,22 @@ class TestApiModuleGate(unittest.TestCase):
         response = self.client.get('/api/hype/v1/fila',
                                    headers=self.bearer('hype@example.com'))
         self.assertEqual(response.status_code, 200)
+
+    def test_secondary_mod_role_grants_access_only_to_confirmed_member(self):
+        self.db.grants = [{'modulo_codigo':'breeder','cargo_id':'mods'}]
+        self.db.secondary = [
+            {'usuario_email':'hype@example.com','cargo_id':'mods'},
+            {'usuario_email':'member@example.com','cargo_id':'mods'}]
+        allowed = self.client.get('/api/hype/v1/modulos',
+                                  headers=self.bearer('hype@example.com'))
+        denied = self.client.get('/api/hype/v1/modulos',
+                                 headers=self.bearer('member@example.com'))
+        self.assertTrue(allowed.json['modulos'][0]['permitido'])
+        self.assertFalse(denied.json['modulos'][0]['permitido'])
+        self.db.secondary = []
+        revoked = self.client.get('/api/hype/v1/modulos',
+                                  headers=self.bearer('hype@example.com'))
+        self.assertFalse(revoked.json['modulos'][0]['permitido'])
 
     def test_global_disabled_wins(self):
         # Global switches must be checked on the server even for HYPE members.

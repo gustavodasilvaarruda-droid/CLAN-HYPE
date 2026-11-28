@@ -14,6 +14,10 @@ on:
       - "static/admin_hype_filtros.css"
       - "tests/test_hype_housing_dashboard.py"
       - "modules/hype_mod_access.py"
+      - "modules/hype_multi_roles.py"
+      - "sql/20261128_hype_cargos_adicionais.sql"
+      - "tests/test_hype_multi_roles.py"
+      - "static/hype_multi_roles.css"
       - "modules/hype_mod_admin.py"
       - "tests/test_hype_membership_roles.py"
       - "tests/test_breed_member_orders.py"
@@ -35,6 +39,10 @@ on:
       - "static/admin_hype_filtros.css"
       - "tests/test_hype_housing_dashboard.py"
       - "modules/hype_mod_access.py"
+      - "modules/hype_multi_roles.py"
+      - "sql/20261128_hype_cargos_adicionais.sql"
+      - "tests/test_hype_multi_roles.py"
+      - "static/hype_multi_roles.css"
       - "modules/hype_mod_admin.py"
       - "tests/test_hype_membership_roles.py"
       - "sql/20261108_membros_servidor_hype_migracao.sql"
@@ -50,10 +58,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: python -m pip install --disable-pip-version-check jinja2
       - name: Verify Python syntax
-        run: python -m py_compile app.py modules/hype_membership_rules.py modules/hype_housing_status.py modules/hype_mod_access.py modules/hype_mod_admin.py
+        run: python -m py_compile app.py modules/hype_membership_rules.py modules/hype_housing_status.py modules/hype_mod_access.py modules/hype_mod_admin.py modules/hype_multi_roles.py
       - name: Member roles and tournament rights
         run: python -m unittest discover -s tests -p "test_hype_membership_roles.py" -v
+      - name: Multiple role permissions and UI
+        run: python -m unittest discover -s tests -p "test_hype_multi_roles.py" -v
       - name: HYPE housing dashboard and contracts
         run: python -m unittest discover -s tests -p "test_hype_housing_dashboard.py" -v
       - name: Basic Breed ordering

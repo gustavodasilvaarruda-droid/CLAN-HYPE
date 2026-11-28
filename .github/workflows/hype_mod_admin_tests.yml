@@ -23,6 +23,10 @@ on:
       - "modules/hype_client_api.py"
       - "modules/hype_mod_update_access.py"
       - "modules/hype_mod_authenticated_updates.py"
+      - "modules/hype_multi_roles.py"
+      - "tests/test_hype_multi_roles.py"
+      - "tests/test_hype_client_gating.py"
+      - "sql/20261128_hype_cargos_adicionais.sql"
       - "modules/hype_mod_private_releases.py"
       - "modules/hype_mod_private_publication.py"
       - "modules/hype_mod_pilot_scope.py"
@@ -52,3 +56,5 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -p "test_hype_mod*.py" -v
       - run: python -m unittest discover -s tests -p "test_hype_publish_center_ui.py" -v
+      - run: python -m unittest discover -s tests -p "test_hype_client_gating.py" -v
+      - run: python -m unittest discover -s tests -p "test_hype_multi_roles.py" -v

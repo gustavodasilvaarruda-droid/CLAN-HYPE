@@ -5,6 +5,7 @@ from flask import Blueprint, jsonify, request, g
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from werkzeug.security import check_password_hash
 from modules.hype_mod_access import visible_modules_for_user
+from modules.hype_multi_roles import read_secondary_roles
 
 SALT = 'hype-client-api-v1'
 TOKEN_TTL = 60 * 60 * 4
@@ -48,6 +49,14 @@ def create_hype_client_api_blueprint(db, secret, get_permissions, is_member,
             return fn(*args, **kwargs)
         return decorated
 
+    def current_secondary_roles(email):
+        # Se o cadastro de cargos extras falhar, preserva apenas o acesso
+        # legado do cargo principal; nenhum privilégio extra é inferido.
+        try:
+            return read_secondary_roles(db, email)
+        except Exception:
+            return []
+
     def require_module(module_code):
         """Check access on the server for each protected read, never trust the GUI."""
         def decorator(fn):
@@ -69,7 +78,8 @@ def create_hype_client_api_blueprint(db, secret, get_permissions, is_member,
                                  .limit(1).execute().data or [])
                     decisions = visible_modules_for_user(
                         modules, assignments, overrides,
-                        g.hype_user.get('cargo'), bool(is_member(g.hype_user['email']))
+                        g.hype_user.get('cargo'), bool(is_member(g.hype_user['email'])),
+                        additional_roles=current_secondary_roles(g.hype_user['email'])
                     )
                     if not decisions or not decisions[0]['permitido']:
                         return fail('Modulo bloqueado ou sem permissao.', 403)
@@ -312,7 +322,8 @@ def create_hype_client_api_blueprint(db, secret, get_permissions, is_member,
                          .limit(1000).execute().data or [])
             result = visible_modules_for_user(
                 modules, groups, overrides,
-                g.hype_user.get('cargo'), bool(is_member(g.hype_user['email']))
+                g.hype_user.get('cargo'), bool(is_member(g.hype_user['email'])),
+                additional_roles=current_secondary_roles(g.hype_user['email'])
             )
             return jsonify({'ok': True, 'modulos': result})
         except Exception:

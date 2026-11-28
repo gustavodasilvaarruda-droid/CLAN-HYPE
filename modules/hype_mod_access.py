@@ -33,7 +33,7 @@ def _active_override(override, now):
     return True
 
 
-def user_groups(cargo, member):
+def user_groups(cargo, member, additional_roles=None):
     """Any registered account inherits basic virtual group 'membro'.
 
     Clan-only group membro_hype and specialty roles require active membership.
@@ -44,6 +44,11 @@ def user_groups(cargo, member):
         groups.add('membro_hype')
         if cargo and str(cargo) != 'visitante':
             groups.add(str(cargo))
+        # Complementary roles only exist for confirmed HYPE members.
+        # They cannot invent clan membership or override a global/module block.
+        from modules.hype_multi_roles import RESERVED_ADDITIONAL
+        groups.update(role for role in (additional_roles or [])
+                      if isinstance(role, str) and role not in RESERVED_ADDITIONAL)
     return groups
 
 
@@ -63,9 +68,9 @@ def evaluate_module(module, user_roles, allowed_roles, override=None, now=None):
     return {'permitido': False, 'motivo': 'sem_permissao'}
 
 
-def visible_modules_for_user(modules, assignments, overrides, cargo, member, now=None):
+def visible_modules_for_user(modules, assignments, overrides, cargo, member, now=None, additional_roles=None):
     """Public-facing DTO: never disclose access reasons, emails or admin metadata."""
-    groups = user_groups(cargo, member)
+    groups = user_groups(cargo, member, additional_roles)
     by_mod = {}
     for row in assignments:
         if row.get('modulo_codigo') and row.get('cargo_id'):

@@ -54,6 +54,7 @@ class FakeDB:
                 for code in ("pokedex", "breed_calculator", "campo_batalha", "battle_ai")
             ],
             "hype_modulos_acessos": [],
+            "usuarios_cargos_adicionais": [],
         }
 
     def table(self, name):
@@ -135,6 +136,23 @@ class AuthenticatedUpdateTests(unittest.TestCase):
             self.member = False
             response = self.client.get(self.path, headers=self.auth)
         self.assertEqual(response.json["mods"], [])
+
+    def test_secondary_mod_role_controls_private_jar_entitlement_live(self):
+        self.db.rows['hype_modulos_grupos'] = [
+            {'modulo_codigo':'pokedex','cargo_id':'mods'}]
+        self.db.rows['usuarios_cargos_adicionais'] = [
+            {'usuario_email':'trainer@example.com','cargo_id':'mods'}]
+        self.assertTrue(may_account_receive_update(
+            self.db,'hype_pokedex','trainer@example.com','breeder',True))
+        self.assertFalse(may_account_receive_update(
+            self.db,'hype_pokedex','trainer@example.com','breeder',False))
+        self.db.rows['usuarios_cargos_adicionais'] = []
+        self.assertFalse(may_account_receive_update(
+            self.db,'hype_pokedex','trainer@example.com','breeder',True))
+        self.db.fail='usuarios_cargos_adicionais'
+        with self.assertRaises(ModEntitlementUnavailable):
+            may_account_receive_update(
+                self.db,'hype_pokedex','trainer@example.com','breeder',True)
 
     def test_hidden_unknown_and_missing_access_are_denied(self):
         self.db.rows["hype_modulos"][0]["visivel"] = False

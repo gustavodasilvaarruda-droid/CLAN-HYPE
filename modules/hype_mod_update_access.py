@@ -16,7 +16,7 @@ MOD_TO_SITE_MODULE = {
 }
 
 
-def may_receive_mod_update(mod_id, modules, assignments, overrides, cargo, member, now=None):
+def may_receive_mod_update(mod_id, modules, assignments, overrides, cargo, member, now=None, additional_roles=None):
     """Fail closed for missing, hidden, stopped, or unauthorized modules.
 
     Caller must verify a current authenticated player, fetch live permissions
@@ -30,6 +30,7 @@ def may_receive_mod_update(mod_id, modules, assignments, overrides, cargo, membe
     if len(matched) != 1:
         return False
     decision = visible_modules_for_user(
-        matched, assignments, overrides, cargo, member, now=now
+        matched, assignments, overrides, cargo, member, now=now,
+        additional_roles=additional_roles
     )
     return len(decision) == 1 and decision[0]["permitido"] is True

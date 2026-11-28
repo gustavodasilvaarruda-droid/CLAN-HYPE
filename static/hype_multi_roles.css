@@ -1,0 +1,29 @@
+/* CLAN HYPE · cargos adicionais: painel escuro/dourado, responsivo. */
+.hype-multi-guide{margin:22px 0;background:linear-gradient(135deg,#111923,#2a2216);color:#e9dfc7;border:1px solid #a78a4f;border-radius:14px;padding:18px 20px;box-shadow:0 12px 28px #0003}
+.hype-multi-guide strong{display:block;color:#ffda8d;font-size:1.12rem;letter-spacing:.01em;margin-bottom:7px}
+.hype-multi-guide p{margin:0;color:#e6d9b9;line-height:1.6;font-size:.9rem}
+.hype-multi-cell{min-width:220px;max-width:330px;vertical-align:top}
+.hype-multi-badges{display:flex;flex-wrap:wrap;gap:5px;margin:3px 0 8px}
+.hype-multi-badge{color:#f9d78a;background:#2d2518;border:1px solid #8e733c;border-radius:999px;font-size:.72rem;font-weight:750;padding:5px 9px;white-space:normal;overflow-wrap:anywhere}
+.hype-multi-muted{color:#989ea5;font-size:.76rem;line-height:1.5}
+.hype-multi-editor{border-radius:10px;background:#171a22;border:1px solid #5f5134;overflow:hidden}
+.hype-multi-editor summary{color:#f1cb76;cursor:pointer;font-weight:750;padding:11px 10px;list-style:none;font-size:.79rem;min-height:43px;box-sizing:border-box;display:flex;align-items:center}
+.hype-multi-editor summary::-webkit-details-marker{display:none}
+.hype-multi-editor summary::marker{content:''}
+.hype-multi-editor summary:hover{background:#292518}
+.hype-multi-editor summary:focus-visible{outline:2px solid #f6ce77;outline-offset:-3px}
+.hype-multi-editor-body{padding:10px;max-height:350px;overflow:auto;border-top:1px solid #55492e;background:#10151e}
+.hype-multi-editor-body>p{font-size:.77rem;line-height:1.5;color:#cec2a6;margin:2px 0 12px}
+.hype-multi-editor-body b{color:#f0dba9}
+.hype-multi-form{display:flex;flex-direction:column;gap:8px}
+.hype-multi-form label{display:block;color:#e8d6ac;font-size:.76rem}
+.hype-multi-form select{display:block;width:100%;box-sizing:border-box;border-radius:8px;background:#252a32;color:#f5ebd4;border:1px solid #71603f;padding:9px;margin-top:5px;font-size:.8rem}
+.hype-multi-add,.hype-multi-remove-form button{font-weight:800;border:0;border-radius:7px;cursor:pointer;min-height:37px;font-size:.8rem}
+.hype-multi-add{background:linear-gradient(125deg,#f3d88b,#b88b37);color:#1e180c}
+.hype-multi-add:hover{filter:brightness(1.1)}
+.hype-multi-remove-form{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;border-top:1px solid #403c32;padding-top:10px}
+.hype-multi-remove-form span{font-size:.76rem;color:#e4d0a1;min-width:0;overflow-wrap:anywhere}
+.hype-multi-remove-form button{background:#482628;color:#ffe3d7;border:1px solid #a36f6d;padding:0 10px}
+.hype-multi-remove-form button:hover{background:#603336}
+.hype-multi-editor button:focus-visible,.hype-multi-editor select:focus-visible{outline:2px solid #f4ce76;outline-offset:2px}
+@media(max-width:720px){.hype-multi-guide{padding:13px 14px}.hype-multi-guide p{font-size:.8rem}.hype-multi-cell{min-width:180px}}
