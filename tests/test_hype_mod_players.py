@@ -139,6 +139,26 @@ class TestRotaJogadores(unittest.TestCase):
         response = self.build_app(autorizado=False).test_client().get('/admin/modulos/jogadores')
         self.assertEqual(response.status_code, 403)
 
+    def test_polling_de_presenca_exige_admin(self):
+        resp = self.build_app(autorizado=False).test_client().get(
+            '/admin/modulos/jogadores/presenca-atual')
+        self.assertEqual(resp.status_code, 403)
+
+    def test_polling_usa_identificador_opaco_sem_email(self):
+        dados = {
+            'usuarios_clan': [{'email': 'x@example.com', 'nick_jogo': 'Pessoa', 'cargo': 'membro'}],
+            'hype_client_presenca': [],
+        }
+        resp = self.build_app(dados).test_client().get(
+            '/admin/modulos/jogadores/presenca-atual')
+        self.assertEqual(resp.status_code, 200)
+        body = resp.get_json()
+        self.assertEqual(body['online_client'], 0)
+        self.assertEqual(body['client_conhecido'], 0)
+        self.assertEqual(len(body['jogadores']), 1)
+        self.assertNotIn('x@example.com', resp.get_data(as_text=True))
+        self.assertEqual(next(iter(body['jogadores'].values()))['situacao'], 'sem_dados')
+
     def test_erro_no_banco_nao_mostra_totais_incompletos(self):
         resp = self.build_app(erro='usuarios_cargos_adicionais').test_client().get('/admin/modulos/jogadores')
         html = resp.get_data(as_text=True)
