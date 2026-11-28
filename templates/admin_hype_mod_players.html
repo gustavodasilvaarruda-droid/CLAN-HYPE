@@ -1,0 +1,160 @@
+{% extends "hype_app_base.html" %}
+{% block title %}Jogadores & Acessos | HYPE Admin{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='hype_mod_admin.css') }}?v=1">
+<link rel="stylesheet" href="{{ url_for('static', filename='hype_mod_players.css') }}?v=1">
+<main class="hmod-wrap hmod-players">
+  <header class="hmod-hero">
+    <div>
+      <span class="hmod-eyebrow">HYPE ADMIN • CONTROLE DE ACESSOS</span>
+      <h1>Jogadores & Acessos</h1>
+      <p>Permissões efetivas por jogador, com filtros e contagem por módulo.</p>
+    </div>
+    <a class="hmod-link" href="{{ url_for('hype_mod_admin.painel') }}">← Gerenciador de Módulos</a>
+  </header>
+  <nav class="hmod-quick hmod-players-nav" aria-label="Navegação administrativa">
+    <a href="{{ url_for('admin_cargos') }}">Cargos do clã</a>
+    <a href="{{ url_for('admin_logs') }}">Auditoria</a>
+    <a href="{{ url_for('hype_mod_admin.mod_releases') }}">Central de Publicação de Mods</a>
+    <a aria-current="page" href="{{ url_for('hype_mod_admin.jogadores_acessos') }}">Jogadores & Acessos</a>
+  </nav>
+  {% if erro %}
+  <div class="hmod-alert" role="alert">{{ erro }} Nenhuma contagem parcial foi exibida.</div>
+  {% elif relatorio %}
+    <div class="hmod-players-note" role="note">
+      <strong>O que os números representam:</strong> jogadores autorizados a acessar os módulos do site agora,
+      considerando cargos principais e extras, vínculo HYPE ativo, permissões individuais e bloqueios.
+      <b>Acesso autorizado não comprova instalação ou uso no Minecraft.</b>
+      Presença online, instalações e versões do HYPE Client serão integradas em uma próxima etapa.
+    </div>
+    <section class="hmod-players-stats" aria-label="Indicadores de permissões">
+      <article><span>Jogadores cadastrados</span><strong>{{ relatorio.resumo.total_jogadores }}</strong></article>
+      <article><span>Membros HYPE ativos</span><strong>{{ relatorio.resumo.hype_ativos }}</strong></article>
+      <article><span>Com algum módulo autorizado</span><strong>{{ relatorio.resumo.com_acesso }}</strong></article>
+      <article><span>Sem módulo autorizado</span><strong>{{ relatorio.resumo.sem_acesso }}</strong></article>
+      <article class="pending"><span>Online no HYPE Client</span><strong aria-label="Ainda não disponível">—</strong><small>Aguardando integração</small></article>
+    </section>
+    <section class="hmod-players-catalog" aria-label="Jogadores autorizados por módulo">
+      <div class="hmod-players-catalog-head">
+        <h2>Acessos por módulo</h2>
+        <small>Contagem de autorizações, não de instalações</small>
+      </div>
+      <div class="hmod-players-module-grid">
+        {% for m in relatorio.catalogo %}
+          <button type="button" class="hmod-players-module" data-select-module="{{ m.codigo }}" title="Filtrar por {{ m.nome }}">
+            <span class="hmod-players-module-name">{{ m.nome }}</span>
+            <strong>{{ m.autorizados }}<small> jogador(es)</small></strong>
+            <span class="hmod-players-module-state">{{ 'Oculto' if not m.visivel else ('Ativo' if m.estado == 'ativo' else ('Manutenção' if m.estado == 'manutencao' else 'Desativado')) }}</span>
+          </button>
+        {% else %}
+          <p class="hmod-muted">Nenhum módulo cadastrado.</p>
+        {% endfor %}
+      </div>
+    </section>
+    <section class="hmod-players-directory" aria-label="Lista de jogadores" data-hmod-players-root>
+      <div class="hmod-players-directory-head">
+        <div><h2>Lista de jogadores</h2><p>Filtre por nick, cargo, vínculo ou autorização de um módulo específico.</p></div>
+        <a class="hmod-btn ghost" href="{{ url_for('hype_mod_admin.jogadores_acessos') }}">Atualizar dados</a>
+      </div>
+      <div class="hmod-players-filters">
+        <label>Pesquisar jogador
+          <input type="search" data-player-search placeholder="Digite o nick..." autocomplete="off">
+        </label>
+        <label>Cargo principal
+          <select data-player-role>
+            <option value="">Todos os cargos</option>
+            {% for cargo in relatorio.jogadores|map(attribute='cargo')|unique|sort %}
+            <option value="{{ cargo }}">{{ cargo }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Vínculo
+          <select data-player-membership>
+            <option value="">Todos</option>
+            <option value="1">Membro HYPE ativo</option>
+            <option value="0">Fora do HYPE</option>
+          </select>
+        </label>
+        <label>Módulo
+          <select data-player-module>
+            <option value="">Todos os módulos</option>
+            {% for m in relatorio.catalogo %}
+              <option value="{{ m.codigo }}">{{ m.nome }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Permissão
+          <select data-player-permission>
+            <option value="">Todos</option>
+            <option value="com">Com acesso</option>
+            <option value="sem">Sem acesso</option>
+          </select>
+        </label>
+        <button type="button" class="hmod-btn ghost" data-player-reset>Limpar filtros</button>
+      </div>
+      <p class="hmod-players-count" data-player-count role="status" aria-live="polite">{{ relatorio.jogadores|length }} jogador(es) exibido(s)</p>
+      <div class="hmod-players-list">
+        {% for jogador in relatorio.jogadores %}
+          <article class="hmod-player-card"
+             data-player-card
+             data-nick="{{ jogador.nick }}"
+             data-role="{{ jogador.cargo }}"
+             data-hype="{{ '1' if jogador.hype else '0' }}"
+             data-allowed="{{ jogador.liberados|join('|') }}"
+             data-total="{{ jogador.quantidade_liberada }}">
+            <div class="hmod-player-main">
+              <div class="hmod-player-identity">
+                <div class="hmod-player-avatar" aria-hidden="true">◈</div>
+                <div>
+                  <h3>{{ jogador.nick }}</h3>
+                  <p>{{ jogador.cargo }}{% for extra in jogador.extras %} • {{ extra }}{% endfor %}</p>
+                  {% if jogador.hype %}<span class="hmod-player-clan">Membro HYPE</span>{% else %}<span class="hmod-player-clan outsider">Conta do site</span>{% endif %}
+                </div>
+              </div>
+              <div class="hmod-player-indicators">
+                <span class="hmod-player-entitled">{{ jogador.quantidade_liberada }} mod(s) autorizados</span>
+                <span class="hmod-player-untracked" title="Monitoramento de sessões ainda não integrado">Online: não monitorado</span>
+              </div>
+            </div>
+            <div class="hmod-player-allowed">
+              {% for mod in jogador.modulos if mod.permitido %}
+                <span class="hmod-player-chip">{{ mod.nome }}</span>
+              {% else %}
+                <span class="hmod-muted">Nenhum módulo autorizado no momento.</span>
+              {% endfor %}
+            </div>
+            <details class="hmod-player-details">
+              <summary>Ver permissões de todos os módulos</summary>
+              <div class="hmod-player-permissions">
+                {% set motivos = {
+                  'cargo_permitido': 'Liberado por cargo',
+                  'liberacao_individual': 'Liberação individual',
+                  'bloqueio_individual': 'Bloqueio individual',
+                  'sem_permissao': 'Sem permissão',
+                  'exclusivo_cla': 'Exclusivo do clã',
+                  'manutencao': 'Em manutenção',
+                  'desativado_globalmente': 'Desativado',
+                  'modulo_oculto': 'Módulo oculto'
+                } %}
+                {% for mod in jogador.modulos %}
+                  <div class="hmod-player-permission">
+                    <div><b>{{ mod.nome }}</b><small>{{ motivos.get(mod.motivo, mod.motivo) }}</small></div>
+                    <span class="{{ 'allowed' if mod.permitido else 'denied' }}">{{ 'Autorizado' if mod.permitido else 'Sem acesso' }}</span>
+                  </div>
+                {% else %}
+                  <p class="hmod-muted">Não há módulos disponíveis no catálogo.</p>
+                {% endfor %}
+              </div>
+              <a class="hmod-link hmod-player-manage" href="{{ url_for('hype_mod_admin.painel') }}">Gerenciar permissões dos módulos</a>
+            </details>
+          </article>
+        {% else %}
+          <p class="hmod-muted">Nenhum jogador cadastrado no site.</p>
+        {% endfor %}
+        <p class="hmod-players-no-results" data-player-no-results hidden>Nenhum jogador corresponde aos filtros.</p>
+      </div>
+    </section>
+  {% endif %}
+</main>
+<script src="{{ url_for('static', filename='hype_mod_players.js') }}?v=1" defer></script>
+{% endblock %}
