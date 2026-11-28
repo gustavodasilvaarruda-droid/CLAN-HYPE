@@ -41,7 +41,7 @@ def _verified_row(row, mod_id):
             or not isinstance(filename, str) or not filename.lower().endswith(".jar")
             or "/" in filename or "\\" in filename
             or not isinstance(path, str)
-            or not re.fullmatch(re.escape(mod_id) + r"/[a-f0-9]{32}/" + sha + r"\\.jar", path)):
+            or not re.fullmatch(re.escape(mod_id) + r"/[a-f0-9]{32}/" + sha + r"\.jar", path)):
         raise LibraryReleaseUnavailable("Metadados do JAR HYPE invalidos")
     try:
         created = datetime.fromisoformat(str(row["created_at"]).replace("Z", "+00:00"))
@@ -68,10 +68,10 @@ def _signed_release(row, mod_id):
         "mod_id": mod_id,
         "channel": "stable",
     }
-    canonical = "".join(f"{key}={properties[key]}\\n" for key in signed.FIELDS).encode("ascii")
+    canonical = "".join(f"{key}={properties[key]}\n" for key in signed.FIELDS).encode("ascii")
     try:
         sig = base64.b64encode(_load_signing_key().sign(canonical)).decode("ascii")
-        manifest = canonical.decode("ascii") + f"signature={sig}\\n"
+        manifest = canonical.decode("ascii") + f"signature={sig}\n"
         parse_signed_manifest(
             manifest, module_id=mod_id, version=row["version"],
             release=release, sha256=row["sha256"], size_bytes=row["size_bytes"],
