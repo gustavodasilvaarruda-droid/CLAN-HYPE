@@ -162,8 +162,18 @@ def create_hype_mod_admin_blueprint(db, login_required, is_admin, registrar_log)
             acessos = consultar_tudo("hype_modulos_acessos",
                                     "modulo_codigo,usuario_email,decisao,inicio_em,fim_em",
                                     "modulo_codigo", "usuario_email")
+            # Presença é opcional: uma falha neste recurso nunca bloqueia
+            # o gerenciamento de permissões existente.
+            try:
+                presencas = consultar_tudo(
+                    "hype_client_presenca",
+                    "usuario_email,versao_cliente,ultimo_sinal_em", "usuario_email"
+                )
+            except Exception:
+                presencas = None
             relatorio = montar_relatorio_jogadores(
-                usuarios, membros, extras, modulos, grupos, acessos
+                usuarios, membros, extras, modulos, grupos, acessos,
+                presencas=presencas
             )
         except Exception:
             # Falha fechada: nenhuma contagem/decisão enganosa em dados incompletos.
