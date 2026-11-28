@@ -20,7 +20,8 @@ class MultiModAccessTests(unittest.TestCase):
             list(overrides), cargo, member, now=NOW,
         )
 
-    def test_all_four_runtime_mods_match_existing_site_codes(self):
+    def test_all_five_runtime_mods_match_existing_site_codes(self):
+        self.assertEqual(MOD_TO_SITE_MODULE["more_cobblemon_tweaks"], "detector_ovos")
         for mod, code in MOD_TO_SITE_MODULE.items():
             self.assertEqual(code, MOD_TO_SITE_MODULE[mod])
             with self.subTest(mod=mod):
