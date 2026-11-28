@@ -25,14 +25,17 @@
       <strong>O que os números representam:</strong> jogadores autorizados a acessar os módulos do site agora,
       considerando cargos principais e extras, vínculo HYPE ativo, permissões individuais e bloqueios.
       <b>Acesso autorizado não comprova instalação ou uso no Minecraft.</b>
-      Presença online, instalações e versões do HYPE Client serão integradas em uma próxima etapa.
+      Presença online é calculada a partir de sinais autenticados do HYPE Client; sem um sinal
+      recente, não é possível confirmar que o jogador esteja usando o mod. As versões
+      são declaradas pelo cliente e não são comprovantes de integridade.
     </div>
     <section class="hmod-players-stats" aria-label="Indicadores de permissões">
       <article><span>Jogadores cadastrados</span><strong>{{ relatorio.resumo.total_jogadores }}</strong></article>
       <article><span>Membros HYPE ativos</span><strong>{{ relatorio.resumo.hype_ativos }}</strong></article>
       <article><span>Com algum módulo autorizado</span><strong>{{ relatorio.resumo.com_acesso }}</strong></article>
       <article><span>Sem módulo autorizado</span><strong>{{ relatorio.resumo.sem_acesso }}</strong></article>
-      <article class="pending"><span>Online no HYPE Client</span><strong aria-label="Ainda não disponível">—</strong><small>Aguardando integração</small></article>
+      <article class="{{ '' if relatorio.presenca_habilitada else 'pending' }}"><span>Online no HYPE Client</span><strong>{{ relatorio.resumo.online_client if relatorio.presenca_habilitada else '—' }}</strong><small>{{ 'Conectados nos últimos 3 minutos' if relatorio.presenca_habilitada else 'Monitoramento indisponível' }}</small></article>
+      <article><span>Client já conectado</span><strong>{{ relatorio.resumo.client_conhecido if relatorio.presenca_habilitada else '—' }}</strong><small>Alguma conexão registrada</small></article>
     </section>
     <section class="hmod-players-catalog" aria-label="Jogadores autorizados por módulo">
       <div class="hmod-players-catalog-head">
@@ -83,6 +86,14 @@
             {% endfor %}
           </select>
         </label>
+        <label>Presença no Client
+          <select data-player-presence>
+            <option value="">Todos os status</option>
+            <option value="online">Online</option>
+            <option value="offline">Offline</option>
+            <option value="sem_dados">Nunca conectado</option>
+          </select>
+        </label>
         <label>Permissão
           <select data-player-permission>
             <option value="">Todos</option>
@@ -101,7 +112,8 @@
              data-role="{{ jogador.cargo }}"
              data-hype="{{ '1' if jogador.hype else '0' }}"
              data-allowed="{{ jogador.liberados|join('|') }}"
-             data-total="{{ jogador.quantidade_liberada }}">
+             data-total="{{ jogador.quantidade_liberada }}"
+             data-client-status="{{ jogador.presenca.situacao }}">
             <div class="hmod-player-main">
               <div class="hmod-player-identity">
                 <div class="hmod-player-avatar" aria-hidden="true">◈</div>
@@ -113,10 +125,21 @@
               </div>
               <div class="hmod-player-indicators">
                 <span class="hmod-player-entitled">{{ jogador.quantidade_liberada }} mod(s) autorizados</span>
-                <span class="hmod-player-untracked" title="Monitoramento de sessões ainda não integrado">Online: não monitorado</span>
+                {% if jogador.presenca.situacao == 'online' %}
+                  <span class="hmod-player-status online">● Online no HYPE Client</span>
+                {% elif jogador.presenca.situacao == 'offline' %}
+                  <span class="hmod-player-status offline">Offline • último sinal {{ jogador.presenca.ultimo_sinal_em|data_br }}</span>
+                {% elif jogador.presenca.situacao == 'sem_dados' %}
+                  <span class="hmod-player-untracked">Nunca conectado ao Client monitorado</span>
+                {% else %}
+                  <span class="hmod-player-untracked">Presença: indisponível</span>
+                {% endif %}
               </div>
             </div>
             <div class="hmod-player-allowed">
+              {% if jogador.presenca.versao_cliente %}
+                <span class="hmod-player-version">HYPE Client • {{ jogador.presenca.versao_cliente }}</span>
+              {% endif %}
               {% for mod in jogador.modulos if mod.permitido %}
                 <span class="hmod-player-chip">{{ mod.nome }}</span>
               {% else %}
