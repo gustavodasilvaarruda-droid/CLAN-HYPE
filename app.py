@@ -4066,7 +4066,8 @@ def alterar_cargo_adicional(email_usuario):
     if not obter_permissoes_usuario(admin_email).get('pode_gerenciar_cargos', False):
         flash('Sem permissão para gerenciar cargos adicionais.', 'erro')
         return redirect(url_for('painel'))
-    if email_usuario == admin_email:
+    if (str(email_usuario).strip().casefold()
+            == str(admin_email or '').strip().casefold()):
         flash('Por segurança, não é permitido alterar seus próprios cargos adicionais.', 'erro')
         return redirect(url_for('admin_cargos'))
     acao = (request.form.get('acao') or '').strip()
@@ -4089,7 +4090,8 @@ def alterar_cargo_adicional(email_usuario):
                 'permissoes_cargos', 'pode_gerenciar_cargos', cargo_id=adicional))
             privilegio_admin = bool(
                 adicional == 'lider'
-                or (permissoes_novas and permissoes_novas[0].get('pode_gerenciar_cargos'))
+                or not permissoes_novas
+                or permissoes_novas[0].get('pode_gerenciar_cargos')
             )
             if (adicional not in cargos_validos
                     or not can_add_secondary(principal, adicional,
