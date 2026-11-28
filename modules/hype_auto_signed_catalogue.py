@@ -111,8 +111,9 @@ def _eligible(row):
         return False
     if not isinstance(mod_id, str) or not MOD_ID.fullmatch(mod_id):
         return False
-    if mod_id in ("hypebootstrap", "hypeegg"):
-        # Bootstrap manages itself separately. HYPE Egg is not a CLAN HYPE mod.
+    if mod_id in ("hypebootstrap", "hypeegg", "more_cobblemon_tweaks"):
+        # Auto Ovos is role-restricted; never expose its JAR in this public channel.
+        # Bootstrap manages itself separately; HYPE Egg is not a CLAN HYPE mod.
         return False
     if not isinstance(version, str) or not signed.VERSION.fullmatch(version):
         return False
