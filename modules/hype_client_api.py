@@ -453,6 +453,7 @@ def create_hype_client_api_blueprint(db, secret, get_permissions, is_member,
         import os
         from modules.hype_mod_authenticated_updates import authorized_mod_ids
         from modules.hype_mod_private_releases import find_private_release
+        from modules.hype_mod_library_distribution import find_latest_library_upload
         from modules.hype_mod_pilot_original import pilot_original_enabled, find_pilot_original, pilot_selected_source
         from modules.hype_mod_pilot_scope import can_account_download_private_mods
         if (os.getenv('HYPE_AUTH_MOD_ENTITLEMENTS_ENABLED', '').lower() not in ('1', 'true', 'yes')
@@ -463,8 +464,17 @@ def create_hype_client_api_blueprint(db, secret, get_permissions, is_member,
             email = g.hype_user['email']
             ids = authorized_mod_ids(db, email, g.hype_user.get('cargo'), bool(is_member(email)))
             releases = []
+            library_enabled = os.getenv('HYPE_PRIVATE_LIBRARY_UPDATES_ENABLED', '').lower() in ('1', 'true', 'yes')
             for mod_id in ids:
-                # Explicit owner choice; the normal protected catalogue remains intact.
+                # The newest admin library upload takes priority when this private
+                # channel is enabled. No second publish/protection step is needed.
+                # Its manifest is signed, and the binary route checks the same SHA.
+                if library_enabled:
+                    library = find_latest_library_upload(db, mod_id)
+                    if library is not None:
+                        releases.append(library[1])
+                        continue
+                # Keep legacy signed protected and owner pilot releases available.
                 pilot = (find_pilot_original(db, mod_id)
                          if pilot_original_enabled(email) else None)
                 if pilot is not None and pilot_selected_source(pilot[0]) == "original":
@@ -487,6 +497,7 @@ def create_hype_client_api_blueprint(db, secret, get_permissions, is_member,
         from modules.hype_mod_update_access import MOD_TO_SITE_MODULE
         from modules.hype_mod_authenticated_updates import may_account_receive_update
         from modules.hype_mod_private_releases import find_private_release, download_protected_jar
+        from modules.hype_mod_library_distribution import find_latest_library_upload, read_library_original
         from modules.hype_mod_pilot_original import (pilot_original_enabled, find_pilot_original, download_pilot_original)
         from modules.hype_mod_pilot_scope import can_account_download_private_mods
         if (os.getenv('HYPE_AUTH_MOD_ENTITLEMENTS_ENABLED', '').lower() not in ('1', 'true', 'yes')
@@ -500,17 +511,27 @@ def create_hype_client_api_blueprint(db, secret, get_permissions, is_member,
             if not may_account_receive_update(
                     db, mod_id, email, g.hype_user.get('cargo'), bool(is_member(email))):
                 return fail('Sem permissao para este modulo.', 403)
-            pilot = (find_pilot_original(db, mod_id, sha256=sha256)
-                     if pilot_original_enabled(email) else None)
-            if pilot is not None:
-                draft, _metadata = pilot
-                binary = download_pilot_original(db, draft)
+            library_enabled = os.getenv('HYPE_PRIVATE_LIBRARY_UPDATES_ENABLED', '').lower() in ('1', 'true', 'yes')
+            library = find_latest_library_upload(db, mod_id) if library_enabled else None
+            if library is not None:
+                # When a library upload is the active release, do not fall back
+                # to a stale protected/original JAR with a different hash.
+                if library[1]["sha256"] != sha256:
+                    return fail('Este arquivo nao e a versao atual.', 404)
+                draft, _metadata = library
+                binary = read_library_original(db, draft)
             else:
-                found = find_private_release(db, mod_id, sha256=sha256)
-                if found is None:
-                    return fail('Arquivo nao encontrado.', 404)
-                record, _metadata = found
-                binary = download_protected_jar(db, record)
+                pilot = (find_pilot_original(db, mod_id, sha256=sha256)
+                         if pilot_original_enabled(email) else None)
+                if pilot is not None:
+                    draft, _metadata = pilot
+                    binary = download_pilot_original(db, draft)
+                else:
+                    found = find_private_release(db, mod_id, sha256=sha256)
+                    if found is None:
+                        return fail('Arquivo nao encontrado.', 404)
+                    record, _metadata = found
+                    binary = download_protected_jar(db, record)
             # Re-read BOTH role and membership before releasing bytes, as an
             # administrator might revoke permission while Storage is loading.
             users = (db.table('usuarios_clan').select('email,cargo')
@@ -519,6 +540,9 @@ def create_hype_client_api_blueprint(db, secret, get_permissions, is_member,
                     or not may_account_receive_update(
                     db, mod_id, email, users[0].get('cargo'), bool(is_member(email)))):
                 return fail('Permissao revogada durante o download.', 403)
+            # Fail closed if another upload replaced this one during Storage I/O.
+            if library is not None and find_latest_library_upload(db, mod_id, sha256=sha256) is None:
+                return fail('Uma versao mais recente foi enviada. Atualize a lista.', 409)
             return send_file(
                 binary, mimetype='application/java-archive', as_attachment=True,
                 download_name=f'{mod_id}-{sha256}.jar', conditional=False, max_age=0,
