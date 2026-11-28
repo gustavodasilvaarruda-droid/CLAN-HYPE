@@ -339,7 +339,9 @@ class PrivateLibraryApiTests(unittest.TestCase):
         self.assertEqual(self.client.get(self.url, headers=self.auth).status_code, 403)
 
     def test_new_upload_invalidates_old_sha(self):
-        self.db.rows["hype_mod_release_drafts"][0]["sha256"] = "f" * 64
+        latest = self.db.rows["hype_mod_release_drafts"][0]
+        latest["sha256"] = "f" * 64
+        latest["storage_path"] = f"{MOD}/" + "a" * 32 + f"/{'f' * 64}.jar"
         self.assertEqual(self.client.get(self.url, headers=self.auth).status_code, 404)
 
     def test_invalid_original_fails_closed(self):
