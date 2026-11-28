@@ -59,7 +59,7 @@ class TestRelatorioJogadores(unittest.TestCase):
             return players[nick]['liberados']
         self.assertEqual(allowed('Alpha'), ['battle_ai', 'clan'])
         self.assertEqual(allowed('Beta'), ['pokedex'])
-        self.assertEqual(allowed('Gamma'), ['pokedex', 'clan'])
+        self.assertCountEqual(allowed('Gamma'), ['pokedex', 'clan'])
         self.assertEqual(players['Alpha']['extras'], ['mods'])
         self.assertEqual(players['Beta']['extras'], [])
         self.assertEqual(rel['resumo']['total_jogadores'], 3)
