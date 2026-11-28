@@ -10,6 +10,8 @@ from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 
+from modules.hype_mod_players import montar_relatorio_jogadores
+
 TZ = ZoneInfo("America/Sao_Paulo")
 ESTADOS = {"ativo", "manutencao", "desativado"}
 DECISOES = {"permitir", "bloquear"}
@@ -73,6 +75,23 @@ def create_hype_mod_admin_blueprint(db, login_required, is_admin, registrar_log)
     def consultar(tabela, campos="*", limite=2000):
         return db.table(tabela).select(campos).limit(limite).execute().data or []
 
+    def consultar_tudo(tabela, campos, *ordem):
+        # A API do Supabase pode devolver apenas 1000 linhas por chamada.
+        # Nunca exibir contagens parciais como se fossem o total.
+        pagina, maximo = 500, 10000
+        resultado = []
+        for inicio in range(0, maximo + pagina, pagina):
+            consulta = db.table(tabela).select(campos)
+            for coluna in ordem:
+                consulta = consulta.order(coluna)
+            lote = consulta.range(inicio, inicio + pagina - 1).execute().data or []
+            if inicio >= maximo and lote:
+                raise ValueError("Limite de registros excedido para o painel")
+            resultado.extend(lote)
+            if len(lote) < pagina:
+                return resultado
+        raise ValueError("Limite de registros excedido para o painel")
+
     def modulo_existente(codigo):
         if not codigo or len(codigo) > 100:
             abort(404)
@@ -125,6 +144,33 @@ def create_hype_mod_admin_blueprint(db, login_required, is_admin, registrar_log)
                 {"id": "membro_hype", "nome_cargo": "Membro HYPE ativo"},
             ],
         )
+
+    @bp.get("/admin/modulos/jogadores")
+    @login_required
+    def jogadores_acessos():
+        exigir_admin()
+        erro, relatorio = None, None
+        try:
+            usuarios = consultar_tudo("usuarios_clan", "email,nick_jogo,cargo", "email")
+            membros = consultar_tudo("membros_hype", "usuario_email,ativo", "usuario_email")
+            extras = consultar_tudo("usuarios_cargos_adicionais",
+                                   "usuario_email,cargo_id", "usuario_email", "cargo_id")
+            modulos = consultar_tudo("hype_modulos",
+                                    "codigo,nome,estado,visivel,versao", "codigo")
+            grupos = consultar_tudo("hype_modulos_grupos",
+                                   "modulo_codigo,cargo_id", "modulo_codigo", "cargo_id")
+            acessos = consultar_tudo("hype_modulos_acessos",
+                                    "modulo_codigo,usuario_email,decisao,inicio_em,fim_em",
+                                    "modulo_codigo", "usuario_email")
+            relatorio = montar_relatorio_jogadores(
+                usuarios, membros, extras, modulos, grupos, acessos
+            )
+        except Exception:
+            # Falha fechada: nenhuma contagem/decisão enganosa em dados incompletos.
+            erro = ("Não foi possível consultar todas as permissões dos jogadores. "
+                    "Confira a conexão com o banco e a migração de cargos adicionais.")
+        return render_template("admin_hype_mod_players.html",
+                               relatorio=relatorio, erro=erro)
 
     @bp.post("/admin/modulos/<codigo>/estado")
     @login_required
