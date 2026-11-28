@@ -16,6 +16,25 @@ class TestPermissions(unittest.TestCase):
         self.assertTrue(evaluate_module({'estado':'ativo'}, {'membro'}, {'membro'}, now=NOW)['permitido'])
     def test_nonmember_specialty_denied(self):
         self.assertFalse(evaluate_module({'estado':'ativo'}, user_groups('breeder', False), {'breeder'}, now=NOW)['permitido'])
+    def test_secondary_roles_are_additive_but_never_bypass_global_or_personal_block(self):
+        modules=[{'codigo':'pokedex','estado':'ativo','visivel':True}]
+        assignments=[{'modulo_codigo':'pokedex','cargo_id':'mods'}]
+        groups=user_groups('breeder',True,['mods','builder'])
+        self.assertEqual(groups, {'membro','membro_hype','breeder','mods','builder'})
+        self.assertEqual(user_groups('breeder',False,['mods']), {'membro'})
+        allowed=visible_modules_for_user(modules,assignments,[],
+            'breeder',True,NOW,additional_roles=['mods'])
+        self.assertTrue(allowed[0]['permitido'])
+        blocked=visible_modules_for_user(modules,assignments,
+            [{'modulo_codigo':'pokedex','decisao':'bloquear',
+              'inicio_em':'2026-10-01T00:00:00Z'}],
+            'breeder',True,NOW,additional_roles=['mods'])
+        self.assertFalse(blocked[0]['permitido'])
+        modules[0]['estado']='manutencao'
+        maintenance=visible_modules_for_user(modules,assignments,[],
+            'breeder',True,NOW,additional_roles=['mods'])
+        self.assertFalse(maintenance[0]['permitido'])
+
     def test_manual_deny_wins_role(self):
         override={'decisao':'bloquear', 'inicio_em':'2026-10-10T00:00:00Z', 'fim_em':'2026-10-19T00:00:00Z'}
         self.assertFalse(evaluate_module({'estado':'ativo'}, {'membro'}, {'membro'}, override, NOW)['permitido'])
