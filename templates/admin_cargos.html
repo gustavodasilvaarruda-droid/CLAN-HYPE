@@ -6,7 +6,7 @@
     <title>Gerenciamento de Cargos - Clã</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3001">
 <link rel="stylesheet" href="{{url_for('static',filename='admin_v29.css')}}?v=3001">  <link rel="stylesheet" href="{{url_for('static',filename='mobile_v36.css')}}?v=3601">
-<link rel="stylesheet" href="{{url_for('static',filename='admin_hype_filtros.css')}}?v=2"><link rel="stylesheet" href="{{url_for('static',filename='hype_multi_roles.css')}}?v=1"></head>
+<link rel="stylesheet" href="{{url_for('static',filename='admin_hype_filtros.css')}}?v=2"><link rel="stylesheet" href="{{url_for('static',filename='hype_multi_roles.css')}}?v=2"></head>
 <body>{% include 'admin_v29_nav.html' %}
 
     <!-- CABEÇALHO DA PÁGINA -->
@@ -34,7 +34,7 @@
     </div>
 
     <!-- CONTEÚDO DA ÁREA ADMIN -->
-    <main class="conteudo-admin">
+    <main class="conteudo-admin hype-cargos-page">
         <div class="container-admin">
             <h1 class="titulo-principal">👑 Painel Administrativo de Cargos</h1>
 
@@ -116,7 +116,7 @@
 </div><div class="hype-filter-counts" data-filter-chips aria-label="Filtro rápido por cargo"></div>
 <p class="hype-filter-feedback" data-filter-feedback role="status" aria-live="polite"></p>
 </section>
-            <div class="tabela-responsive">
+            <div class="tabela-responsive hype-cargos-table-wrap" role="region" aria-label="Lista de jogadores e seus cargos" tabindex="0">
                 <table class="tabela-pedidos" id="hype-cargos-tabela">
                     <thead>
                         <tr>
@@ -132,19 +132,19 @@
                         {% if usuarios %}
                             {% for u in usuarios %}
                             <tr data-player="{{u.nick_jogo|default('',true)|e}}" data-email="{{u.email|default('',true)|e}}" data-role="{{u.cargo|default('',true)|e}}" data-hype="{{'1' if u.hype_ativo else '0'}}" data-housing="{{u.moradia_status}}">
-                                <td><strong>{{ u.nick_jogo }}</strong></td>
-                                <td class="texto-secundario">{{ u.email }}</td>
-                                <td>
+                                <td data-label="Jogador"><strong>{{ u.nick_jogo }}</strong></td>
+                                <td class="texto-secundario" data-label="E-mail">{{ u.email }}</td>
+                                <td data-label="Cargo atual / Clã">
                                     <span class="badge-cargo">{{ u.cargo | upper }}</span>{% if u.hype_ativo %} <span class="hype-member-badge">[HYPE]</span>{% endif %}
                                 </td>
-                                <td class="hype-housing-cell">
+                                <td class="hype-housing-cell" data-label="Moradia">
 {% if u.moradia_status=='com_casa' %}<span class="hype-housing-badge com_casa">✓ Com casa</span><small>{{u.moradia_nome}}</small>
 {% elif u.moradia_status=='sem_casa' %}<span class="hype-housing-badge sem_casa">! Sem casa</span><a class="hype-housing-assign" href="{{url_for('admin_reino',morador=u.email)}}#hype-admin-casas">Atribuir casa →</a>
 {% elif u.moradia_status=='verificar' %}<span class="hype-housing-badge verificar">⚠ Verificar</span><small>{{u.moradia_nome}}</small><a class="hype-housing-assign" href="{{url_for('admin_reino',morador=u.email)}}#hype-admin-casas">Conferir no Reino →</a>
 {% elif u.moradia_status=='indisponivel' %}<span class="hype-housing-badge indisponivel">Dados indisponíveis</span>
 {% else %}<span class="hype-housing-badge fora_cla">Não se aplica</span>{% endif %}
 </td>
-                                <td>
+                                <td data-label="Alterar cargo">
                                     <form action="{{ url_for('alterar_cargo', email_usuario=u.email) }}" method="POST" class="form-alterar-cargo">
                                         {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
                                         
@@ -159,7 +159,7 @@
                                         <button type="submit" class="btn-sucesso btn-sm">Atualizar</button>
                                     </form>
                                 </td>
-                                <td class="hype-multi-cell">
+                                <td class="hype-multi-cell" data-label="Cargos adicionais">
                                     <div class="hype-multi-badges">
                                       {% for extra in u.cargos_adicionais %}
                                       <span class="hype-multi-badge">{{extra.nome}}</span>
