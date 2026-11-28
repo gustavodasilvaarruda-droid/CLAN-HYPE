@@ -14,6 +14,7 @@ MOD_TO_SITE_MODULE = {
     "hype_battlefield": "campo_batalha",
     "hype_battle_ai": "battle_ai",
     "cobblemonextendedbattleui": "extended_battle_ui",
+    "more_cobblemon_tweaks": "detector_ovos",
 }
 
 
