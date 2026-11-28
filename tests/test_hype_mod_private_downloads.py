@@ -292,6 +292,7 @@ class PrivateLibraryApiTests(unittest.TestCase):
 
     def setUp(self):
         PrivateModDownloadTests.setUp(self)
+        self.legacy_protected_draft = self.db.rows["hype_mod_release_drafts"][0]
         from modules import hype_mod_library_distribution as library
         self.original_path = f"{MOD}/" + "a" * 32 + f"/{self.sha}.jar"
         self.db.rows["hype_mod_release_drafts"] = [{
@@ -354,6 +355,9 @@ class PrivateLibraryApiTests(unittest.TestCase):
         self.assertEqual(self.client.get(self.url, headers=self.auth).status_code, 503)
 
     def test_new_feature_off_preserves_legacy_signed_release(self):
+        # Restore the previously approved protected draft, as a real site would
+        # retain that archived record while the new feature is disabled.
+        self.db.rows["hype_mod_release_drafts"] = [self.legacy_protected_draft]
         with patch.dict(os.environ, {"HYPE_PRIVATE_LIBRARY_UPDATES_ENABLED": ""}):
             self.assertEqual(self.client.get(self.url, headers=self.auth).status_code, 200)
             self.assertEqual(self.client.get(self.catalogue, headers=self.auth).status_code, 200)
