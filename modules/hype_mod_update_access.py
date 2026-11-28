@@ -13,6 +13,8 @@ MOD_TO_SITE_MODULE = {
     "hype_breed_calculator": "breed_calculator",
     "hype_battlefield": "campo_batalha",
     "hype_battle_ai": "battle_ai",
+    # Fabric ID used by HYPE Auto Ovos; authorization uses the site module.
+    "more_cobblemon_tweaks": "detector_ovos",
 }
 
 
