@@ -60,5 +60,66 @@
       root.scrollIntoView({behavior: 'smooth', block: 'start'});
     });
   });
+  const endpoint = root.dataset.presencaUrl;
+  const onlineCounter = document.querySelector('[data-online-counter]');
+  const knownCounter = document.querySelector('[data-known-counter]');
+
+  async function atualizarPresenca() {
+    if (!endpoint) return;
+    try {
+      const response = await fetch(endpoint, {
+        credentials: 'same-origin', cache: 'no-store',
+        headers: {'Accept': 'application/json'},
+      });
+      if (!response.ok) throw new Error('Falha ao atualizar presença');
+      const result = await response.json();
+      if (!result.ok || typeof result.jogadores !== 'object' || !result.jogadores)
+        throw new Error('Resposta de presença inválida');
+      for (const row of rows) {
+        const item = result.jogadores[row.dataset.playerId];
+        if (!item || !['online', 'offline', 'sem_dados'].includes(item.situacao))
+          continue;
+        row.dataset.clientStatus = item.situacao;
+        const badge = row.querySelector('[data-player-status-text]');
+        if (badge) {
+          badge.className = item.situacao === 'online'
+            ? 'hmod-player-status online'
+            : item.situacao === 'offline'
+              ? 'hmod-player-status offline' : 'hmod-player-untracked';
+          badge.textContent = item.situacao === 'online'
+            ? '● Online no HYPE Client'
+            : item.situacao === 'offline'
+              ? 'Offline • último sinal ' + (item.ultimo_sinal || 'indisponível')
+              : 'Nunca conectado ao Client monitorado';
+        }
+        const version = row.querySelector('[data-player-version]');
+        if (version) {
+          version.hidden = !item.versao_cliente;
+          version.textContent = item.versao_cliente
+            ? 'HYPE Client • ' + item.versao_cliente : '';
+        }
+      }
+      if (onlineCounter) onlineCounter.textContent = Number(result.online_client) || 0;
+      if (knownCounter) knownCounter.textContent = Number(result.client_conhecido) || 0;
+      apply();
+    } catch (_error) {
+      // Nunca manter a alegação de "online" sem confirmação recente.
+      if (onlineCounter) onlineCounter.textContent = '—';
+      if (knownCounter) knownCounter.textContent = '—';
+      rows.forEach((row) => {
+        row.dataset.clientStatus = 'indisponivel';
+        const badge = row.querySelector('[data-player-status-text]');
+        if (badge) {
+          badge.className = 'hmod-player-untracked';
+          badge.textContent = 'Presença: sem atualização do servidor';
+        }
+      });
+      apply();
+    }
+  }
+
+  if (endpoint && typeof fetch === 'function') {
+    window.setInterval(atualizarPresenca, 60_000);
+  }
   apply();
 })();
