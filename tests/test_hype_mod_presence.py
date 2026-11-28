@@ -9,7 +9,7 @@ from itsdangerous import URLSafeTimedSerializer
 
 from modules.hype_client_api import create_hype_client_api_blueprint
 from modules.hype_mod_players import montar_relatorio_jogadores
-from modules.hype_presence import calcular_presenca, validar_heartbeat
+from modules.hype_presence import calcular_presenca, identificador_presenca, validar_heartbeat
 
 AGORA = datetime(2026, 11, 28, 21, 0, tzinfo=timezone.utc)
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,6 +42,12 @@ class TestPresencaPura(unittest.TestCase):
         self.assertEqual(calcular_presenca({'ultimo_sinal_em': 'invalido'}, AGORA)['situacao'], 'sem_dados')
         row['ultimo_sinal_em'] = (AGORA + timedelta(minutes=5)).isoformat()
         self.assertFalse(calcular_presenca(row, AGORA)['online'])
+
+    def test_identificador_pseudonimo_e_estavel(self):
+        a = identificador_presenca('USER@EXAMPLE.COM', 'segredo')
+        self.assertEqual(a, identificador_presenca('user@example.com', 'segredo'))
+        self.assertNotIn('example', a)
+        self.assertNotEqual(a, identificador_presenca('user@example.com', 'outro-segredo'))
 
     def test_presenca_nao_muda_permissoes_existentes(self):
         jogadores = [{'email': 'a@example.com', 'nick_jogo': 'Alpha', 'cargo': 'visitante'}]
@@ -134,6 +140,8 @@ class TestRotaCliente(unittest.TestCase):
         self.assertIn("row.dataset.clientStatus === presence.value", js)
         self.assertNotIn('data-player-email', page)
         self.assertNotIn('access_token', page)
+        self.assertIn('setInterval(atualizarPresenca, 60_000)', js)
+        self.assertIn("url_for('hype_mod_admin.jogadores_presenca_atual')", page)
 
 
 if __name__ == '__main__':
