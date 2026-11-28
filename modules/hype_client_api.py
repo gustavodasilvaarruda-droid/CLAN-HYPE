@@ -512,9 +512,12 @@ def create_hype_client_api_blueprint(db, secret, get_permissions, is_member,
                     db, mod_id, email, g.hype_user.get('cargo'), bool(is_member(email))):
                 return fail('Sem permissao para este modulo.', 403)
             library_enabled = os.getenv('HYPE_PRIVATE_LIBRARY_UPDATES_ENABLED', '').lower() in ('1', 'true', 'yes')
-            library = (find_latest_library_upload(db, mod_id, sha256=sha256)
-                       if library_enabled else None)
+            library = find_latest_library_upload(db, mod_id) if library_enabled else None
             if library is not None:
+                # When a library upload is the active release, do not fall back
+                # to a stale protected/original JAR with a different hash.
+                if library[1]["sha256"] != sha256:
+                    return fail('Este arquivo nao e a versao atual.', 404)
                 draft, _metadata = library
                 binary = read_library_original(db, draft)
             else:
