@@ -7,7 +7,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 
 from modules.hype_mod_access import visible_modules_for_user
-from modules.hype_presence import calcular_presenca
+from modules.hype_presence import calcular_presenca, identificador_presenca
 from modules.hype_multi_roles import MAX_ADDITIONAL_ROLES, RESERVED_ADDITIONAL
 
 
@@ -15,7 +15,7 @@ def _email(value):
     return str(value or '').strip().casefold()
 
 
-def montar_relatorio_jogadores(usuarios, membros, adicionais, modulos, grupos, acessos, agora=None, presencas=None):
+def montar_relatorio_jogadores(usuarios, membros, adicionais, modulos, grupos, acessos, agora=None, presencas=None, segredo=None):
     """Reutiliza a mesma avaliação do cliente, sem conceder ou revogar permissões.
 
     A presença HYPE depende apenas do registro ativo em membros_hype; cargo,
@@ -87,6 +87,7 @@ def montar_relatorio_jogadores(usuarios, membros, adicionais, modulos, grupos, a
         }
         jogadores.append({
             'presenca': status_cliente,
+            'identificador': identificador_presenca(email, segredo),
             'nick': str(row.get('nick_jogo') or 'Sem nick'),
             'cargo': str(cargo), 'extras': extras, 'hype': hype,
             'modulos': permissoes, 'liberados': liberados,
