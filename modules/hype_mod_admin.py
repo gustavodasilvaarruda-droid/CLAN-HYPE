@@ -8,9 +8,10 @@ import os
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, session, url_for
 
 from modules.hype_mod_players import montar_relatorio_jogadores
+from modules.hype_presence import calcular_presenca, identificador_presenca
 
 TZ = ZoneInfo("America/Sao_Paulo")
 ESTADOS = {"ativo", "manutencao", "desativado"}
@@ -173,7 +174,7 @@ def create_hype_mod_admin_blueprint(db, login_required, is_admin, registrar_log)
                 presencas = None
             relatorio = montar_relatorio_jogadores(
                 usuarios, membros, extras, modulos, grupos, acessos,
-                presencas=presencas
+                presencas=presencas, segredo=current_app.secret_key
             )
         except Exception:
             # Falha fechada: nenhuma contagem/decisão enganosa em dados incompletos.
@@ -181,6 +182,48 @@ def create_hype_mod_admin_blueprint(db, login_required, is_admin, registrar_log)
                     "Confira a conexão com o banco e a migração de cargos adicionais.")
         return render_template("admin_hype_mod_players.html",
                                relatorio=relatorio, erro=erro)
+
+    @bp.get("/admin/modulos/jogadores/presenca-atual")
+    @login_required
+    def jogadores_presenca_atual():
+        """Polling autorizado de estado; nenhum e-mail exposto ao navegador."""
+        exigir_admin()
+        try:
+            usuarios = consultar_tudo("usuarios_clan", "email", "email")
+            presencas = consultar_tudo("hype_client_presenca",
+                                      "usuario_email,versao_cliente,ultimo_sinal_em",
+                                      "usuario_email")
+            mapa = {
+                str(r.get("usuario_email") or "").strip().casefold(): r
+                for r in presencas if r.get("usuario_email")
+            }
+            agora = datetime.now(timezone.utc)
+            saida = {}
+            for usuario in usuarios:
+                email = str(usuario.get("email") or "").strip().casefold()
+                if not email:
+                    continue
+                identificador = identificador_presenca(email, current_app.secret_key)
+                info = calcular_presenca(mapa.get(email), agora)
+                fim = info["ultimo_sinal_em"]
+                if fim:
+                    try:
+                        fim = datetime.fromisoformat(fim).astimezone(TZ).strftime("%d/%m/%Y %H:%M")
+                    except (TypeError, ValueError):
+                        fim = None
+                saida[identificador] = {
+                    "situacao": info["situacao"],
+                    "versao_cliente": info["versao_cliente"],
+                    "ultimo_sinal": fim,
+                }
+            return jsonify({
+                "ok": True, "jogadores": saida,
+                "online_client": sum(v["situacao"] == "online" for v in saida.values()),
+                "client_conhecido": sum(v["situacao"] in ("online", "offline")
+                                        for v in saida.values()),
+            })
+        except Exception:
+            return jsonify({"ok": False, "erro": "Presença indisponível."}), 503
 
     @bp.post("/admin/modulos/<codigo>/estado")
     @login_required
