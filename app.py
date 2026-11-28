@@ -192,14 +192,19 @@ def obter_permissoes_usuario(email):
         # CORREÇÃO: Removeu .single() para evitar falhas de cache
         res_perm = supabase.table('permissoes_cargos').select('*').eq('cargo_id', cargo_id).execute()
         permissoes = dict(res_perm.data[0]) if res_perm.data else {}
-        extras = read_secondary_roles(supabase, email)
-        if extras:
-            rows_extra = (supabase.table('permissoes_cargos').select('*')
-                          .in_('cargo_id', extras).execute().data or [])
-            # Cargos adicionais não concedem a permissão crítica de administrar cargos.
-            rows_extra = [{key: value for key, value in row.items()
-                           if key != 'pode_gerenciar_cargos'} for row in rows_extra]
-            permissoes = combine_permissions(permissoes, rows_extra)
+        try:
+            extras = read_secondary_roles(supabase, email)
+            if extras:
+                rows_extra = (supabase.table('permissoes_cargos').select('*')
+                              .in_('cargo_id', extras).execute().data or [])
+                # Um cargo extra não pode conceder a administração dos cargos.
+                rows_extra = [{key: value for key, value in row.items()
+                               if key != 'pode_gerenciar_cargos'} for row in rows_extra]
+                permissoes = combine_permissions(permissoes, rows_extra)
+        except Exception as exc:
+            # Falha no cadastro complementar nunca retira direitos do cargo
+            # principal já verificado. Nenhuma permissão extra é inferida.
+            print(f'[cargos_adicionais] Sem consulta ao complemento: {exc}')
         # Qualquer conta autenticada pode fazer pedidos Breed. A filiação HYPE
         # e os cargos continuam controlando fila, assumir e administração.
         # Mesmo que uma configuração antiga do cargo marque False, pedidos
