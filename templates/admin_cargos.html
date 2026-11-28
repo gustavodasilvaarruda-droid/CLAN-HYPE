@@ -6,7 +6,7 @@
     <title>Gerenciamento de Cargos - Clã</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3001">
 <link rel="stylesheet" href="{{url_for('static',filename='admin_v29.css')}}?v=3001">  <link rel="stylesheet" href="{{url_for('static',filename='mobile_v36.css')}}?v=3601">
-<link rel="stylesheet" href="{{url_for('static',filename='admin_hype_filtros.css')}}?v=2"></head>
+<link rel="stylesheet" href="{{url_for('static',filename='admin_hype_filtros.css')}}?v=2"><link rel="stylesheet" href="{{url_for('static',filename='hype_multi_roles.css')}}?v=1"></head>
 <body>{% include 'admin_v29_nav.html' %}
 
     <!-- CABEÇALHO DA PÁGINA -->
@@ -95,6 +95,12 @@
                 </form>
             </div>
 
+            <div class="hype-multi-guide" role="note">
+                <strong>✦ Cargos múltiplos HYPE</strong>
+                <p>Mantenha o cargo principal e atribua até 8 cargos adicionais a cada membro HYPE ativo.
+                As permissões são somadas, mas bloqueios individuais, módulos desativados e acesso restrito ao clã continuam valendo.
+                O cargo <b>ACESSO_MODS</b> pode ser adicionado sem retirar o cargo Breeder ou Builder.</p>
+            </div>
             <!-- TABELA DE GERENCIAMENTO DE MEMBROS -->
             <h2 style="color: #d4af37; font-size: 1.3rem; margin-top: 30px;">👥 Gerenciar Cargos e Funções</h2>
             
@@ -119,6 +125,7 @@
                             <th>Cargo Atual / Clã</th>
                             <th>Moradia</th>
                             <th>Alterar Para</th>
+                            <th>Cargos adicionais</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -152,12 +159,56 @@
                                         <button type="submit" class="btn-sucesso btn-sm">Atualizar</button>
                                     </form>
                                 </td>
+                                <td class="hype-multi-cell">
+                                    <div class="hype-multi-badges">
+                                      {% for extra in u.cargos_adicionais %}
+                                      <span class="hype-multi-badge">{{extra.nome}}</span>
+                                      {% else %}<small class="hype-multi-muted">Nenhum adicional</small>{% endfor %}
+                                    </div>
+                                    <details class="hype-multi-editor">
+                                      <summary>⚙ Gerenciar cargos extras</summary>
+                                      <div class="hype-multi-editor-body">
+                                        <p>Principal: <b>{{u.cargo}}</b> · {{u.cargos_adicionais|length}}/8 extras</p>
+                                        {% if u.hype_ativo and u.cargos_adicionais|length < 8 %}
+                                        <form method="POST" action="{{url_for('alterar_cargo_adicional',email_usuario=u.email)}}" class="hype-multi-form">
+                                          <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+                                          <input type="hidden" name="acao" value="adicionar">
+                                          <label>Adicionar cargo
+                                            <select name="cargo_adicional" required>
+                                              <option value="">Escolha um cargo</option>
+                                              {% set ids_atuais = u.cargos_adicionais|map(attribute='id')|list %}
+                                              {% for c in cargos_adicionaveis %}
+                                                {% if c.id != u.cargo and c.id not in ids_atuais %}
+                                                <option value="{{c.id}}">{{c.nome_cargo}}</option>
+                                                {% endif %}
+                                              {% endfor %}
+                                            </select>
+                                          </label>
+                                          <button type="submit" class="hype-multi-add">Adicionar</button>
+                                        </form>
+                                        {% elif not u.hype_ativo %}
+                                        <p class="hype-multi-muted">Somente membros HYPE ativos recebem cargos adicionais.</p>
+                                        {% else %}
+                                        <p class="hype-multi-muted">Limite de 8 cargos atingido.</p>
+                                        {% endif %}
+                                        {% for extra in u.cargos_adicionais %}
+                                          <form method="POST" action="{{url_for('alterar_cargo_adicional',email_usuario=u.email)}}" class="hype-multi-remove-form">
+                                            <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+                                            <input type="hidden" name="acao" value="remover">
+                                            <input type="hidden" name="cargo_adicional" value="{{extra.id}}">
+                                            <span>{{extra.nome}}</span>
+                                            <button type="submit" aria-label="Remover cargo {{extra.nome}} de {{u.nick_jogo}}" onclick="return confirm('Remover o cargo adicional {{extra.nome|e}} deste jogador?')">Remover</button>
+                                          </form>
+                                        {% endfor %}
+                                      </div>
+                                    </details>
+                                </td>
                             </tr>
                             {% endfor %}
-                            <tr data-filter-empty hidden><td colspan="5" class="hype-filter-empty">Nenhum jogador corresponde aos filtros selecionados.</td></tr>
+                            <tr data-filter-empty hidden><td colspan="6" class="hype-filter-empty">Nenhum jogador corresponde aos filtros selecionados.</td></tr>
                         {% else %}
                             <tr>
-                                <td colspan="5" class="tabela-vazia">Nenhum usuário cadastrado ainda.</td>
+                                <td colspan="6" class="tabela-vazia">Nenhum usuário cadastrado ainda.</td>
                             </tr>
                         {% endif %}
                     </tbody>
