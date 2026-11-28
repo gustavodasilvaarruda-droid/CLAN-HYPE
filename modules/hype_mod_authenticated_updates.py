@@ -5,6 +5,7 @@ and user email come from the server, never from request query/body fields.
 This module does not expose JARs, issue download links, or change permissions.
 """
 from modules.hype_mod_update_access import MOD_TO_SITE_MODULE, may_receive_mod_update
+from modules.hype_multi_roles import read_secondary_roles
 
 
 class ModEntitlementUnavailable(RuntimeError):
@@ -31,8 +32,10 @@ def may_account_receive_update(db, mod_id, email, cargo, member):
                      .eq("usuario_email", email).limit(2).execute().data or [])
         if len(modules) != 1 or len(overrides) > 1:
             return False
+        secondary_roles = read_secondary_roles(db, email) if member else []
         return may_receive_mod_update(
-            mod_id, modules, assignments, overrides, cargo, bool(member)
+            mod_id, modules, assignments, overrides, cargo, bool(member),
+            additional_roles=secondary_roles
         )
     except Exception as exc:
         raise ModEntitlementUnavailable("Falha ao verificar permissões atuais") from exc
