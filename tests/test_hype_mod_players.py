@@ -68,7 +68,8 @@ class TestRelatorioJogadores(unittest.TestCase):
         self.assertEqual({m['codigo']: m['autorizados'] for m in rel['catalogo']},
                          {'pokedex': 2, 'battle_ai': 1, 'clan': 2, 'disabled': 0, 'hidden': 0})
         self.assertNotIn('a@example.com', str(rel))
-        self.assertNotIn('online', str(rel).lower())
+        self.assertFalse(rel['presenca_habilitada'])
+        self.assertEqual(rel['resumo']['online_client'], 0)
         self.assertNotIn('instalado', str(rel).lower())
 
     def test_sem_cargos_ou_modulos_nao_inventa_acessos(self):
@@ -138,6 +139,26 @@ class TestRotaJogadores(unittest.TestCase):
         response = self.build_app(autorizado=False).test_client().get('/admin/modulos/jogadores')
         self.assertEqual(response.status_code, 403)
 
+    def test_polling_de_presenca_exige_admin(self):
+        resp = self.build_app(autorizado=False).test_client().get(
+            '/admin/modulos/jogadores/presenca-atual')
+        self.assertEqual(resp.status_code, 403)
+
+    def test_polling_usa_identificador_opaco_sem_email(self):
+        dados = {
+            'usuarios_clan': [{'email': 'x@example.com', 'nick_jogo': 'Pessoa', 'cargo': 'membro'}],
+            'hype_client_presenca': [],
+        }
+        resp = self.build_app(dados).test_client().get(
+            '/admin/modulos/jogadores/presenca-atual')
+        self.assertEqual(resp.status_code, 200)
+        body = resp.get_json()
+        self.assertEqual(body['online_client'], 0)
+        self.assertEqual(body['client_conhecido'], 0)
+        self.assertEqual(len(body['jogadores']), 1)
+        self.assertNotIn('x@example.com', resp.get_data(as_text=True))
+        self.assertEqual(next(iter(body['jogadores'].values()))['situacao'], 'sem_dados')
+
     def test_erro_no_banco_nao_mostra_totais_incompletos(self):
         resp = self.build_app(erro='usuarios_cargos_adicionais').test_client().get('/admin/modulos/jogadores')
         html = resp.get_data(as_text=True)
@@ -165,7 +186,7 @@ class TestRotaJogadores(unittest.TestCase):
         self.assertIn('Jogadores & Acessos', html)
         self.assertIn('data-player-module', html)
         self.assertIn('data-player-permission', html)
-        self.assertIn('Online: não monitorado', html)
+        self.assertIn('Nunca conectado ao Client monitorado', html)
         self.assertNotIn('u0000@example.com', html)
 
     def test_link_na_barra_existente_e_filtros(self):

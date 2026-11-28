@@ -6,6 +6,7 @@ from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from werkzeug.security import check_password_hash
 from modules.hype_mod_access import visible_modules_for_user
 from modules.hype_multi_roles import read_secondary_roles
+from modules.hype_presence import validar_heartbeat
 
 SALT = 'hype-client-api-v1'
 TOKEN_TTL = 60 * 60 * 4
@@ -127,6 +128,36 @@ def create_hype_client_api_blueprint(db, secret, get_permissions, is_member,
     @secure
     def me():
         return jsonify({'ok': True, 'usuario': safe_profile(g.hype_user)})
+
+    @api.post('/presenca')
+    @secure
+    def presenca():
+        """Authenticated, bounded heartbeat; never used as a permission grant.
+
+        The site's administrator can see if this *HYPE Client session* made
+        a recent request. Only the server decides which account owns the row.
+        """
+        if request.content_length is not None and request.content_length > 1024:
+            return fail('Requisição muito grande.', 413)
+        if not request.is_json:
+            return fail('Envie JSON.', 415)
+        try:
+            dados = validar_heartbeat(request.get_json(silent=True))
+        except ValueError as exc:
+            return fail(str(exc), 400)
+        try:
+            registro = {
+                'usuario_email': g.hype_user['email'],
+                **dados,
+                'ultimo_sinal_em': datetime.now(timezone.utc).isoformat(),
+            }
+            db.table('hype_client_presenca').upsert(
+                registro, on_conflict='usuario_email'
+            ).execute()
+            return jsonify({'ok': True, 'intervalo_segundos': 60,
+                            'online_expira_em_segundos': 180})
+        except Exception:
+            return fail('Presença indisponível no momento.', 503)
 
     # Whitelist response fields: never reveal the breeder's email or private columns.
     FIELDS = ('id','pokemon','pokemon_id','nature','ha','genero','breed_tipo','iv_descartado',
