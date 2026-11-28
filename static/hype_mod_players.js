@@ -26,6 +26,7 @@
         && (!role.value || row.dataset.role === role.value)
         && (!membership.value || row.dataset.hype === membership.value)
         && (!presence.value || row.dataset.clientStatus === presence.value)
+        && (!selectedMod || permission.value || allowed.includes(selectedMod))
         && (!permission.value ||
             (selectedMod
               ? (permission.value === 'com' ? allowed.includes(selectedMod) : !allowed.includes(selectedMod))
