@@ -31,6 +31,7 @@ IDS = {
     "hype_breed_calculator": "HYPE Breed Calculator",
     "hype_battlefield": "HYPE Campo de Batalha",
     "hype_battle_ai": "HYPE Battle AI",
+    "more_cobblemon_tweaks": "HYPE Auto Ovos",
 }
 
 class InvalidJar(ValueError):
