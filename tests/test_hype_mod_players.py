@@ -162,7 +162,7 @@ class TestRotaJogadores(unittest.TestCase):
         self.assertEqual(resp.status_code, 200, html[:500])
         self.assertIn('player0504', html)
         self.assertIn('505', html)
-        self.assertIn('Jogadores &amp; Acessos', html)
+        self.assertIn('Jogadores & Acessos', html)
         self.assertIn('data-player-module', html)
         self.assertIn('data-player-permission', html)
         self.assertIn('Online: não monitorado', html)
