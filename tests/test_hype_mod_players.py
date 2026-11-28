@@ -68,7 +68,8 @@ class TestRelatorioJogadores(unittest.TestCase):
         self.assertEqual({m['codigo']: m['autorizados'] for m in rel['catalogo']},
                          {'pokedex': 2, 'battle_ai': 1, 'clan': 2, 'disabled': 0, 'hidden': 0})
         self.assertNotIn('a@example.com', str(rel))
-        self.assertNotIn('online', str(rel).lower())
+        self.assertFalse(rel['presenca_habilitada'])
+        self.assertEqual(rel['resumo']['online_client'], 0)
         self.assertNotIn('instalado', str(rel).lower())
 
     def test_sem_cargos_ou_modulos_nao_inventa_acessos(self):
@@ -165,7 +166,7 @@ class TestRotaJogadores(unittest.TestCase):
         self.assertIn('Jogadores & Acessos', html)
         self.assertIn('data-player-module', html)
         self.assertIn('data-player-permission', html)
-        self.assertIn('Online: não monitorado', html)
+        self.assertIn('Nunca conectado ao Client monitorado', html)
         self.assertNotIn('u0000@example.com', html)
 
     def test_link_na_barra_existente_e_filtros(self):
