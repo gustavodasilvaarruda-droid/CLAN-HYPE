@@ -27,12 +27,12 @@ from modules.hype_auto_signed_catalogue import (
 from modules.hype_mod_staging import TABLE, register_mod_release_routes
 
 
-def make_jar(mod_id="hypeclient", version="1.0", updater=True, marker="A"):
+def make_jar(mod_id="hypeclient", version="1.0", updater=True, marker="A", minecraft="1.21.1"):
     data = io.BytesIO()
     with ZipFile(data, "w") as archive:
         archive.writestr("fabric.mod.json", json.dumps({
             "id": mod_id, "version": version,
-            "depends": {"minecraft": "1.21.1"},
+            "depends": {"minecraft": minecraft},
         }))
         archive.writestr("br/example/Main.class", b"\\xca\\xfe\\xba\\xbe" + marker.encode() * 1400)
         if updater:
@@ -220,21 +220,7 @@ class AutomaticHypeClientUploadTests(unittest.TestCase):
         self.assertEqual(self.db.storage.blobs, {})
 
     def test_incompatible_minecraft_is_rejected(self):
-        raw = make_jar()
-        raw = raw.replace(b'\\x00', b'\\x00')  # keep valid ZIP for the next case
-        with patch(
-            "modules.hype_mod_staging.check_fabric_classes",
-            return_value={"updater_present": True}
-        ), patch(
-            "modules.hype_mod_staging.inspect_original",
-            wraps=__import__("modules.hype_mod_staging", fromlist=["inspect_original"]).inspect_original
-        ) as original_inspect:
-            def bad_version(binary):
-                result = original_inspect(binary)
-                result["compatibility"]["minecraft"] = "1.20"
-                return result
-            original_inspect.side_effect = bad_version
-            result = self.upload(raw)
+        result = self.upload(make_jar(minecraft="1.20.1"))
         self.assertFalse(result["ok"])
         self.assertEqual(self.db.rows, [])
 
