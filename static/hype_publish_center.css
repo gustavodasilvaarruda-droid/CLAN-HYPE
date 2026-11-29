@@ -14,7 +14,10 @@
 .hpub-file-icon{display:grid;place-items:center;width:43px;height:43px;border-radius:13px;background:rgba(231,171,66,.16);font-weight:800;font-size:1.5rem}
 .hpub-drop strong{font-size:.98rem}
 .hpub-drop span:last-child{color:#aaaeba;font-size:.82rem;overflow-wrap:anywhere;flex-basis:100%;padding-left:58px;margin-top:-10px}
-.hpub-send input[type=file]{display:block;max-width:100%;font:inherit;color:#d7c6a7;font-size:.83rem}
+/* Both native pickers remain accessible through the drop zone / Replace button,
+   but neither is displayed as a duplicate browser file control. */
+.hpub-page [hidden]{display:none!important}
+.hpub-send input[type=file]{display:none!important}
 .hpub-main-button,.hpub-small-button,.hpub-delete-button{border-radius:10px;min-height:42px;padding:10px 16px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
 .hpub-main-button{justify-self:start;border:1px solid #ecd195;background:linear-gradient(135deg,#f5dda7,#c99d46);color:#221a0d;min-width:178px}
 .hpub-main-button:hover,.hpub-small-button:hover{filter:brightness(1.06)}

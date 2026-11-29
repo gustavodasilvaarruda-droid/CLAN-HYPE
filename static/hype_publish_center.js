@@ -21,6 +21,13 @@
     if (!fileInput || !status || !save || !csrf) return;
 
     root.classList.add('hpub-js-enhanced');
+    // The drop zone is the only visible file chooser; keep it keyboard-accessible.
+    root.querySelector('.hpub-drop')?.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        if (!busy) fileInput.click();
+      }
+    });
 
     const selections = () => [...root.querySelectorAll('.hpub-batch-select')];
     const tasks = () => selections()
@@ -226,6 +233,13 @@
         modId: trigger.dataset.modId,
         name: trigger.dataset.modName || trigger.dataset.modId
       };
+      // Replacing must never inherit a previously queued active deletion.
+      selections().forEach(sel => {
+        if (sel.dataset.modId === pendingReplacement.modId && sel.value === 'delete_active') {
+          sel.value = '';
+        }
+      });
+      updateCount();
       replaceFile.value = '';
       replaceFile.click();
     });
@@ -280,6 +294,12 @@
     form.addEventListener('submit', event => { event.preventDefault(); saveAll(); });
     save.addEventListener('click', saveAll);
     root.addEventListener('change', event => {
+      if (event.target === fileInput) {
+        // Uploading an update is not permission to delete a running mod.
+        selections().forEach(sel => {
+          if (sel.value === 'delete_active') sel.value = '';
+        });
+      }
       if (event.target === fileInput || event.target?.matches('.hpub-batch-select')) updateCount();
     });
     root.querySelector('#hpub-mark-newest')?.addEventListener('click', () => {
@@ -294,6 +314,11 @@
     root.querySelector('#hpub-mark-deletable')?.addEventListener('click', () => {
       let selected = 0;
       selections().forEach(sel => {
+        // Bulk cleanup is only for historical drafts, never the newest/active JAR.
+        if (sel.dataset.active === '1' || sel.dataset.newest === '1') {
+          sel.value = '';
+          return;
+        }
         if ([...sel.options].some(option => option.value === 'delete')) {
           sel.value = 'delete';
           selected++;

@@ -24,7 +24,7 @@ class MinimalModLibraryTests(unittest.TestCase):
         self.assertIn('id="hpub-unified-upload-form"', self.html)
         self.assertIn('id="hpub-quick-file"', self.html)
         self.assertIn("mod_release_upload", self.html)
-        self.assertIn("multiple>", self.html)
+        self.assertIn('multiple hidden aria-label="JARs para envio">', self.html)
         self.assertIn("hpub-batch-toolbar", self.html)
         self.assertIn("hpub-save-batch", self.html)
         self.assertIn("hpub-batch-select", self.html)
@@ -75,6 +75,21 @@ class MinimalModLibraryTests(unittest.TestCase):
         self.assertNotIn("sessionStorage", self.js)
         self.assertNotIn("window.location.reload(", self.js)
         self.assertNotIn("location.href =", self.js)
+
+    def test_only_drop_zone_visible_and_replacement_picker_hidden(self):
+        self.assertIn('for="hpub-quick-file" tabindex="0" role="button"', self.html)
+        self.assertIn('multiple hidden aria-label="JARs para envio"', self.html)
+        self.assertIn('id="hpub-replace-file"', self.html)
+        self.assertIn('type="file" accept=".jar,application/java-archive" hidden', self.html)
+        self.assertIn(".hpub-send input[type=file]{display:none!important}", self.css)
+        self.assertIn(".hpub-page [hidden]{display:none!important}", self.css)
+        self.assertIn("fileInput.click()", self.js)
+
+    def test_bulk_delete_skips_latest_and_active_releases(self):
+        self.assertIn("sel.dataset.active === '1' || sel.dataset.newest === '1'", self.js)
+        self.assertIn("if (sel.value === 'delete_active') sel.value = ''", self.js)
+        self.assertIn("sel.dataset.modId === pendingReplacement.modId", self.js)
+        self.assertIn("sel.value = 'delete'", self.js)
 
     def test_compact_mobile_design(self):
         self.assertIn("hpub-folder", self.css)
