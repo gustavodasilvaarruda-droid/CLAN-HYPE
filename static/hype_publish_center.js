@@ -123,6 +123,18 @@
       const next = html.querySelector('.hpub-library');
       const old = root.querySelector('.hpub-library');
       if (!next || !old) throw new Error('Não foi possível carregar a lista atualizada.');
+      // Keep expanded mod folders and their history open after changes.
+      const folders = [...old.querySelectorAll('[data-hpub-mod-folder]')];
+      const expanded = new Set(folders.filter(el => el.open).map(el => el.dataset.modId));
+      const olderExpanded = new Set(folders.filter(el => el.querySelector('.hpub-older-files[open]'))
+        .map(el => el.dataset.modId));
+      next.querySelectorAll('[data-hpub-mod-folder]').forEach(el => {
+        if (expanded.has(el.dataset.modId)) el.open = true;
+        if (olderExpanded.has(el.dataset.modId)) {
+          const older = el.querySelector('.hpub-older-files');
+          if (older) older.open = true;
+        }
+      });
       old.replaceWith(next);
     }
 
@@ -223,6 +235,43 @@
           + ' etapa(s) concluída(s). A lista foi atualizada sem recarregar a página.');
       }
     }
+
+    // Direct deletion keeps the chosen historical JAR visible and reports the
+    // exact server refusal beside it. The server still validates CSRF, signed
+    // release references, live retirement confirmation and storage links.
+    root.addEventListener('submit', async event => {
+      const deleteForm = event.target.closest('form[data-hpub-delete-form]');
+      if (!deleteForm || event.defaultPrevented) return;
+      event.preventDefault();
+      if (busy) return;
+      const row = deleteForm.closest('.hpub-jar-entry');
+      const button = deleteForm.querySelector('button[type=submit]');
+      const filename = row?.querySelector('.hpub-jar-details strong')?.textContent?.trim() || 'JAR';
+      row?.querySelector('.hpub-inline-delete-error')?.remove();
+      busy = true;
+      root.setAttribute('aria-busy', 'true');
+      save.disabled = true;
+      if (button) button.disabled = true;
+      say('Excluindo ' + filename + '...');
+      try {
+        await post(deleteForm.action, new FormData(deleteForm));
+        await refreshLibrary();
+        say('Arquivo removido com sucesso: ' + filename + '. A lista foi atualizada.');
+      } catch (err) {
+        const message = 'Não foi possível apagar ' + filename + ': ' + err.message;
+        const feedback = document.createElement('p');
+        feedback.className = 'hpub-inline-delete-error';
+        feedback.setAttribute('role', 'alert');
+        feedback.textContent = message;
+        deleteForm.insertAdjacentElement('afterend', feedback);
+        say(message, true);
+      } finally {
+        busy = false;
+        root.removeAttribute('aria-busy');
+        save.disabled = false;
+        if (button) button.disabled = false;
+      }
+    });
 
     // Replacement is deliberately separate from the public batch publisher.
     // The server verifies the Fabric ID, signing availability and admin session.
