@@ -255,6 +255,16 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                 and os.getenv("HYPE_AUTO_REQUIRE_APPROVED_CANDIDATE", "").lower()
                 not in ("1", "true", "yes"))
 
+    def is_auto_hypeclient_enabled():
+        """Client-only signed Bootstrap activation, independent of the other mods'
+        optional manual-publication switch. Never enable a disabled download API.
+        """
+        return (
+            staging_enabled and _auto_client_distribution_enabled()
+            and os.getenv("HYPE_AUTO_REQUIRE_APPROVED_CANDIDATE", "").lower()
+            not in ("1", "true", "yes")
+        )
+
     def respond_to_library(draft_id=None, duplicate=False, auto_published=False):
         """Keep legacy HTML forms working; batch UI receives an explicit result."""
         if request.headers.get("X-HYPE-BATCH") == "1":
@@ -612,6 +622,7 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
             "admin_hype_mod_releases.html", drafts=drafts,
             protection_jobs=protection_jobs, staging_enabled=staging_enabled,
             quick_publish_enabled=quick_publish_enabled,
+            client_auto_publish_ready=is_auto_hypeclient_enabled(),
             report=None, error=None,
         )
 
@@ -767,7 +778,7 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
         already-enabled public Bootstrap channel. It does NOT activate the
         separate offline-signed legacy HYPE Client /manifest.properties route.
         """
-        if report["module_id"] != "hypeclient" or not is_simple_bootstrap_enabled():
+        if report["module_id"] != "hypeclient" or not is_auto_hypeclient_enabled():
             return None
         if report["compatibility"].get("minecraft") != "1.21.1":
             raise InvalidJar(
@@ -878,7 +889,7 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
         # The universal HYPE Client automatically enters the already-enabled
         # signed Bootstrap catalogue. Other mods retain their explicit/role-based
         # publication rules. Never silently enable a disabled public channel.
-        auto_client = report["module_id"] == "hypeclient" and is_simple_bootstrap_enabled()
+        auto_client = report["module_id"] == "hypeclient" and is_auto_hypeclient_enabled()
         auto_receipt = None
         if auto_client:
             try:
