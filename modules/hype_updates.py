@@ -107,6 +107,18 @@ def _deliver(path, mimetype, cache):
 @hype_updates_bp.get('/hype-updates/manifest.properties')
 def updates_manifest():
     """Clients verify the detached Ed25519 signature before trusting metadata."""
+    from modules.hype_client_legacy_auto import enabled, signed_current, LegacyClientUnavailable
+    if enabled():
+        try:
+            _row, _number, manifest = signed_current(_release_db())
+        except LegacyClientUnavailable:
+            current_app.logger.warning("HYPE legacy client auto feed is not ready")
+            abort(503)
+        response = make_response(manifest, 200)
+        response.headers["Content-Type"] = "text/plain; charset=utf-8"
+        response.headers["Cache-Control"] = "no-store, max-age=0"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
     if _managed_enabled():
         release = _managed_latest()
         response = make_response(release['manifest'], 200)
@@ -143,6 +155,18 @@ def _external_release_url(filename, variable='HYPE_UPDATES_RELEASE_BASE_URL'):
 def updates_release(filename):
     if not _RELEASE_NAME.fullmatch(filename):
         abort(404)
+    from modules.hype_client_legacy_auto import enabled, current_binary, LegacyClientUnavailable
+    if enabled():
+        number = int(filename[len("hypeclient-r"):-len(".jar")])
+        try:
+            raw = current_binary(_release_db(), number)
+        except LegacyClientUnavailable as exc:
+            if str(exc) == "Versão antiga ou desconhecida":
+                abort(404)
+            current_app.logger.warning("HYPE legacy client binary is unavailable")
+            abort(503)
+        return _deliver(io.BytesIO(raw), "application/java-archive",
+                        "public, max-age=31536000, immutable")
     if _managed_enabled():
         return _managed_jar(filename)
 
@@ -164,6 +188,17 @@ def updates_release(filename):
 
 @hype_updates_bp.get('/hype-updates/health')
 def updates_health():
+    from modules.hype_client_legacy_auto import enabled, signed_current, LegacyClientUnavailable
+    if enabled():
+        try:
+            signed_current(_release_db())
+            ready = True
+        except LegacyClientUnavailable:
+            ready = False
+        response = jsonify(service="hype-updates", manifest_present=ready,
+                           managed_distribution=True, legacy_client_auto=True)
+        response.headers["Cache-Control"] = "no-store"
+        return response
     if _managed_enabled():
         try:
             _managed_latest()
