@@ -1,7 +1,7 @@
 {% extends 'hype_app_base.html' %}
 {% block title %}HYPE | Mods{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{{ url_for('static', filename='hype_publish_center.css') }}?v=12">
+<link rel="stylesheet" href="{{ url_for('static', filename='hype_publish_center.css') }}?v=13">
 <section class="hpub-page" id="hpub-app">
   <div class="hpub-shell">
     <header class="hpub-top">
@@ -20,12 +20,12 @@
               action="{{ url_for('hype_mod_admin.mod_release_upload') }}"
               enctype="multipart/form-data">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <label class="hpub-drop" for="hpub-quick-file">
+          <label class="hpub-drop" for="hpub-quick-file" tabindex="0" role="button" aria-label="Escolher arquivos JAR">
             <span class="hpub-file-icon" aria-hidden="true">↑</span>
             <strong>Escolher arquivos .jar</strong>
             <span id="hpub-upload-file-note">Vários JARs Fabric · até 10 MiB por arquivo</span>
           </label>
-          <input id="hpub-quick-file" name="jar" type="file" accept=".jar,application/java-archive" multiple>
+          <input id="hpub-quick-file" name="jar" type="file" accept=".jar,application/java-archive" multiple hidden aria-label="JARs para envio">
           <input id="hpub-replace-file" type="file" accept=".jar,application/java-archive" hidden aria-label="Selecionar novo JAR para substituição privada">
           {% if quick_publish_enabled %}
           <label class="hpub-upload-check"><input type="checkbox" id="hpub-publish-new"> Publicar os novos arquivos no Bootstrap ao salvar (JAR original público)</label>
@@ -184,5 +184,5 @@
     {% endif %}
   </div>
 </section>
-<script src="{{ url_for('static', filename='hype_publish_center.js') }}?v=11" defer></script>
+<script src="{{ url_for('static', filename='hype_publish_center.js') }}?v=12" defer></script>
 {% endblock %}
