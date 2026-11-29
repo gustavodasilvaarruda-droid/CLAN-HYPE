@@ -320,6 +320,22 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                 active_by_id["hypeclient"] = live_client
         except Exception:
             active_by_id.pop("hypeclient", None)
+        # Active universal Client/Bootstrap must be the actual signed, downloadable JAR.
+        try:
+            from modules.hype_universal_feed import _enabled as universal_enabled
+            from modules.hype_universal_feed import _latest as universal_latest, _bytes as universal_bytes
+            if universal_enabled():
+                from modules.hype_auto_signed_catalogue import _load_signing_key
+                _load_signing_key()
+                for universal_id in ("hypeclient", "hypebootstrap"):
+                    try:
+                        row = universal_latest(db, universal_id)
+                        universal_bytes(db, row)
+                        active_by_id[universal_id] = row
+                    except Exception:
+                        active_by_id.pop(universal_id, None)
+        except Exception:
+            pass
         # Mark the newest entry independently of the legacy public catalogue:
         # authenticated mod updates always read the latest private library upload.
         from modules.hype_mod_update_access import MOD_TO_SITE_MODULE
@@ -643,7 +659,8 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
             "admin_hype_mod_releases.html", drafts=drafts,
             protection_jobs=protection_jobs, staging_enabled=staging_enabled,
             quick_publish_enabled=quick_publish_enabled,
-            client_auto_publish_ready=(is_auto_hypeclient_enabled() or legacy_client_ready()),
+            client_auto_publish_ready=(is_auto_hypeclient_enabled() or legacy_client_ready()
+                                       or os.getenv("HYPE_UNIVERSAL_UPDATE_ENABLED", "").lower() in ("1","true","yes")),
             report=None, error=None,
         )
 
