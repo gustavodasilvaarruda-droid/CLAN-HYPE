@@ -265,6 +265,17 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
             not in ("1", "true", "yes")
         )
 
+    def legacy_client_ready():
+        """Distinct from the Bootstrap catalogue: verifies the key in Client 10.0.42."""
+        from modules.hype_client_legacy_auto import enabled, _signer, LegacyClientUnavailable
+        if not enabled():
+            return False
+        try:
+            _signer()
+            return True
+        except LegacyClientUnavailable:
+            return False
+
     def respond_to_library(draft_id=None, duplicate=False, auto_published=False):
         """Keep legacy HTML forms working; batch UI receives an explicit result."""
         if request.headers.get("X-HYPE-BATCH") == "1":
@@ -299,6 +310,16 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
         except Exception:
             # Fail closed: the delete route still enforces the live check.
             active_by_id = {}
+        # The bootstrap ships a 10.0.42 Client seed which uses its own pinned
+        # update key and /hype-updates/manifest.properties, not the Bootstrap
+        # signed multi-mod catalogue. Show active only when that feed is valid.
+        try:
+            from modules.hype_client_legacy_auto import enabled, signed_current
+            if enabled():
+                live_client, _number, _manifest = signed_current(db)
+                active_by_id["hypeclient"] = live_client
+        except Exception:
+            active_by_id.pop("hypeclient", None)
         # Mark the newest entry independently of the legacy public catalogue:
         # authenticated mod updates always read the latest private library upload.
         from modules.hype_mod_update_access import MOD_TO_SITE_MODULE
@@ -622,7 +643,7 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
             "admin_hype_mod_releases.html", drafts=drafts,
             protection_jobs=protection_jobs, staging_enabled=staging_enabled,
             quick_publish_enabled=quick_publish_enabled,
-            client_auto_publish_ready=is_auto_hypeclient_enabled(),
+            client_auto_publish_ready=(is_auto_hypeclient_enabled() or legacy_client_ready()),
             report=None, error=None,
         )
 
@@ -886,9 +907,18 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                 )
                 flash("A assinatura privada do servidor está indisponível. A versão atual foi preservada. Verifique a configuração no Render.", "erro")
                 return respond_to_library()
-        # The universal HYPE Client automatically enters the already-enabled
-        # signed Bootstrap catalogue. Other mods retain their explicit/role-based
-        # publication rules. Never silently enable a disabled public channel.
+        # On existing Bootstrap 1.9.6, Client updates use the Client's separate
+        # legacy manifest. Refuse to accept a "published" upload if its signing
+        # key is absent or incompatible with the already-installed Client.
+        from modules.hype_client_legacy_auto import enabled as legacy_enabled
+        legacy_client = report["module_id"] == "hypeclient" and legacy_enabled()
+        if legacy_client and not legacy_client_ready():
+            flash("O atualizador do HYPE Client não pode assinar esta versão. "
+                  "A chave legada correspondente ao Client instalado precisa "
+                  "ser configurada no Render; o arquivo ativo foi preservado.", "erro")
+            return respond_to_library()
+        # The separate Bootstrap public catalogue is still optional; never
+        # silently enable it or expose restricted modules.
         auto_client = report["module_id"] == "hypeclient" and is_auto_hypeclient_enabled()
         auto_receipt = None
         if auto_client:
@@ -965,6 +995,20 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                 return respond_to_library(
                     draft_id=existing["id"], duplicate=True, auto_published=True
                 )
+            if legacy_client:
+                try:
+                    from modules.hype_client_legacy_auto import signed_current
+                    current, _number, _signed = signed_current(db)
+                    if str(current["id"]) == str(existing["id"]):
+                        flash("Este HYPE Client já é a versão oferecida ao atualizador.", "sucesso")
+                        return respond_to_library(
+                            draft_id=existing["id"], duplicate=True, auto_published=True,
+                        )
+                except Exception:
+                    pass
+                flash("Este JAR já existe, mas não é a versão ativa. "
+                      "Para atualizar, envie um JAR novo do HYPE Client.", "erro")
+                return respond_to_library(draft_id=existing["id"], duplicate=True)
             flash(
                 "Este arquivo já está na biblioteca. Nenhum arquivo foi apagado ou alterado. "
                 "Para atualizar, envie um JAR com conteúdo diferente.",
@@ -1003,6 +1047,14 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                 "meta": new_meta,
             }).execute()
             uploaded_draft_id = (saved.data or [{}])[0].get("id")
+            if legacy_client:
+                from modules.hype_client_legacy_auto import signed_current
+                if uploaded_draft_id is None:
+                    raise InvalidJar("Sem ID do novo HYPE Client.")
+                active, _number, _signed = signed_current(db)
+                if (str(active.get("id")) != str(uploaded_draft_id)
+                        or active["sha256"] != report["sha256"]):
+                    raise InvalidJar("O novo HYPE Client não ficou ativo no atualizador.")
             if auto_client:
                 if uploaded_draft_id is None:
                     raise InvalidJar("O servidor não retornou o registro do novo HYPE Client.")
@@ -1056,6 +1108,10 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                         "para a fila. Ainda NÃO foi ofuscado ou publicado.",
                         "sucesso",
                     )
+            elif legacy_client:
+                flash(f"HYPE Client {report['version']} ativado no atualizador "
+                      "já instalado nos jogadores. Download validado; "
+                      "substituição após fechar o Minecraft.", "sucesso")
             elif auto_client:
                 flash(
                     f"HYPE Client {report['version']} ativado automaticamente no catálogo "
@@ -1093,7 +1149,9 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                 "erro",
             )
         return respond_to_library(
-            draft_id=uploaded_draft_id, auto_published=auto_client_verified,
+            draft_id=uploaded_draft_id,
+            auto_published=(auto_client_verified or
+                            (legacy_client and uploaded_draft_id is not None)),
         )
 
 
