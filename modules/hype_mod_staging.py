@@ -941,7 +941,8 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
         # legacy manifest. Refuse to accept a "published" upload if its signing
         # key is absent or incompatible with the already-installed Client.
         from modules.hype_client_legacy_auto import enabled as legacy_enabled
-        legacy_client = (report["module_id"] == "hypeclient" and legacy_enabled()\n                         and not universal_update)
+        legacy_client = (report["module_id"] == "hypeclient" and legacy_enabled()
+                         and not universal_update)
         if legacy_client and not legacy_client_ready():
             flash("O atualizador do HYPE Client não pode assinar esta versão. "
                   "A chave legada correspondente ao Client instalado precisa "
