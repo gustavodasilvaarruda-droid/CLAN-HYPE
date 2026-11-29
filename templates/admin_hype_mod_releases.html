@@ -1,7 +1,7 @@
 {% extends 'hype_app_base.html' %}
 {% block title %}HYPE | Mods{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{{ url_for('static', filename='hype_publish_center.css') }}?v=13">
+<link rel="stylesheet" href="{{ url_for('static', filename='hype_publish_center.css') }}?v=14">
 <section class="hpub-page" id="hpub-app">
   <div class="hpub-shell">
     <header class="hpub-top">
@@ -61,7 +61,7 @@
       <p class="hpub-library-help"><strong>Substituir JAR:</strong> envia uma nova versão do mesmo mod para a biblioteca privada, sem apagar a anterior e sem publicar no catálogo público. Jogadores com permissão recebem a nova versão pela sincronização segura do Bootstrap. A instalação ocorre após fechar o Minecraft.</p>
       <p class="hpub-library-help"><strong>Apagar JAR ativo:</strong> você pode retirar o arquivo mais recente, mesmo com a distribuição pública antiga desativada. Versões anteriores não serão reativadas. Arquivos vinculados a releases assinadas ou operações de proteção em andamento continuam protegidos.</p>
       {% for mod_id, mod_files in drafts|groupby('module_id') %}
-      <details class="hpub-folder" data-hpub-mod-folder {% if mod_id == 'hypeclient' %}open{% endif %}>
+      <details class="hpub-folder" data-hpub-mod-folder data-mod-id="{{ mod_id }}" {% if mod_id == 'hypeclient' %}open{% endif %}>
         <summary>
           <span class="hpub-folder-icon" aria-hidden="true">◆</span>
           <span class="hpub-folder-name">
@@ -83,7 +83,7 @@
               <strong>{{ item.original_filename or (item.module_id ~ '.jar') }}</strong>
               <small>{{ item.version }} · {{ (item.size_bytes|int / 1048576)|round(2) }} MiB · {{ item.created_at|hype_br_datetime }}</small>
             </div>
-            {% set published_before = meta.get('bootstrap_publication') and meta.bootstrap_publication.sha256 == item.sha256 %}
+            {% set published_before = meta.get('bootstrap_publication') is mapping %}
             {% set is_active = item.bootstrap_active|default(false) %}
             {% set is_live_jar = is_active or (item.private_latest|default(false) and meta.get('library_upload')) %}
             {% set is_duplicate = item.bootstrap_duplicate|default(false) %}
@@ -108,7 +108,7 @@
               <span class="hpub-file-status hpub-status-private">Mais recente · biblioteca privada</span>
               {% endif %}
               {% if is_active %}
-              <span class="hpub-file-status hpub-status-active">✓ Ativo no Bootstrap</span>
+              <span class="hpub-file-status hpub-status-active">{{ "✓ Ativo no Bootstrap" if quick_publish_enabled else "✓ Ativo na distribuição HYPE" }}</span>
               {% elif is_duplicate %}
               <span class="hpub-file-status hpub-status-copy">Cópia repetida · inativa</span>
               {% elif is_history %}
@@ -124,7 +124,7 @@
               </form>
               {% endif %}
               {% if can_delete %}
-              <form method="post" action="{{ url_for('hype_mod_admin.mod_release_delete') }}"
+              <form method="post" class="hpub-direct-delete" data-hpub-delete-form action="{{ url_for('hype_mod_admin.mod_release_delete') }}"
                     onsubmit="return confirm({% if is_live_jar %}'ATENÇÃO: apagar o JAR atual e retirar o mod da distribuição HYPE? Versões antigas NÃO serão reativadas automaticamente. Jogadores que já têm o mod instalado continuarão com ele até a próxima sincronização segura.'{% elif meta.get('owner_pilot') %}'Este arquivo está em um teste antigo do proprietário. Retirar do teste e apagar definitivamente?'{% else %}'Apagar este arquivo da biblioteca?'{% endif %});">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="draft_id" value="{{ item.id }}">
@@ -134,7 +134,7 @@
                 {% if meta.get('owner_pilot') %}
                 <input type="hidden" name="confirm_owner_pilot_retire" value="yes">
                 {% endif %}
-                <button type="submit" class="hpub-delete-button">{{ "Apagar e retirar da distribuição" if is_live_jar else "Apagar" }}</button>
+                <button type="submit" class="hpub-delete-button">{{ "Apagar agora e retirar da distribuição" if is_live_jar else "Apagar agora" }}</button>
               </form>
               {% endif %}
               {% if can_publish or can_delete %}
@@ -184,5 +184,5 @@
     {% endif %}
   </div>
 </section>
-<script src="{{ url_for('static', filename='hype_publish_center.js') }}?v=12" defer></script>
+<script src="{{ url_for('static', filename='hype_publish_center.js') }}?v=13" defer></script>
 {% endblock %}
