@@ -24,7 +24,7 @@ class MinimalModLibraryTests(unittest.TestCase):
         self.assertIn('id="hpub-unified-upload-form"', self.html)
         self.assertIn('id="hpub-quick-file"', self.html)
         self.assertIn("mod_release_upload", self.html)
-        self.assertIn("multiple>", self.html)
+        self.assertIn('multiple hidden aria-label="JARs para envio">', self.html)
         self.assertIn("hpub-batch-toolbar", self.html)
         self.assertIn("hpub-save-batch", self.html)
         self.assertIn("hpub-batch-select", self.html)
