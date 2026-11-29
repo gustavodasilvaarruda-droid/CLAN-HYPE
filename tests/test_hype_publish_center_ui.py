@@ -91,6 +91,19 @@ class MinimalModLibraryTests(unittest.TestCase):
         self.assertIn("sel.dataset.modId === pendingReplacement.modId", self.js)
         self.assertIn("sel.value = 'delete'", self.js)
 
+    def test_direct_delete_available_without_batch_and_errors_inline(self):
+        self.assertIn('data-hpub-delete-form', self.html)
+        self.assertIn('class="hpub-direct-delete"', self.html)
+        self.assertIn('Apagar agora', self.html)
+        self.assertIn('form:not(.hpub-direct-delete){display:none}', self.css)
+        self.assertIn("root.addEventListener('submit', async event => {", self.js)
+        self.assertIn('event.defaultPrevented', self.js)
+        self.assertIn('hpub-inline-delete-error', self.js)
+        self.assertIn('new FormData(deleteForm)', self.js)
+        self.assertIn('olderExpanded', self.js)
+        self.assertIn('data-mod-id="{{ mod_id }}"', self.html)
+        self.assertIn("meta.get('bootstrap_publication') is mapping", self.html)
+
     def test_compact_mobile_design(self):
         self.assertIn("hpub-folder", self.css)
         self.assertIn("hpub-jar-entry", self.css)

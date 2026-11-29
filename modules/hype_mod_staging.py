@@ -277,14 +277,17 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
         ).order("created_at", desc=True).limit(100).execute().data or [])
         # Only one eligible row per Fabric ID is actually offered by the
         # signed catalog; historical publication receipts are not live releases.
+        # The delete route checks the eligible live version even when legacy
+        # public publication is disabled. The UI must use the SAME snapshot,
+        # otherwise an active JAR is misleadingly shown as history and the
+        # server rejects its deletion for lacking confirm_live_retire.
         active_by_id = {}
-        if quick_publish_enabled:
-            try:
-                from modules.hype_auto_signed_catalogue import latest_uploaded_mods
-                active_by_id = {r["module_id"]: r for r in latest_uploaded_mods(db)}
-            except Exception:
-                # Fail closed: never mark a row deletable without a known live copy.
-                active_by_id = {}
+        try:
+            from modules.hype_auto_signed_catalogue import latest_uploaded_mods
+            active_by_id = {r["module_id"]: r for r in latest_uploaded_mods(db)}
+        except Exception:
+            # Fail closed: the delete route still enforces the live check.
+            active_by_id = {}
         # Mark the newest entry independently of the legacy public catalogue:
         # authenticated mod updates always read the latest private library upload.
         from modules.hype_mod_update_access import MOD_TO_SITE_MODULE

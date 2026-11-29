@@ -227,6 +227,30 @@ class DuplicateCleanupTests(unittest.TestCase):
             self.assertEqual(len(self.db.hype_mod_release_drafts), 2)
             self.assertIs(self.old["meta"]["library_upload"], True)
 
+    def test_library_detects_active_with_legacy_publication_disabled(self):
+        # No public publishing does not mean the private active mod is history.
+        with patch.dict(os.environ, {
+            "HYPE_AUTO_SIMPLE_PUBLISH_ENABLED": "0",
+            "HYPE_AUTO_SIGNED_CATALOG_ENABLED": "0",
+            "HYPE_AUTO_SIGNED_DOWNLOADS_ENABLED": "0",
+        }):
+            app = Flask(__name__ + "_private")
+            app.config.update(SECRET_KEY="test", TESTING=True)
+            bp = Blueprint("hype_mod_admin", __name__ + "_private")
+            register_mod_release_routes(bp, lambda: True, None, self.db)
+            app.register_blueprint(bp)
+            client = app.test_client()
+            with client.session_transaction() as sess:
+                sess["usuario_email"] = "test-owner@example.test"
+            with patch("modules.hype_mod_staging.render_template", return_value="ok") as render:
+                response = client.get("/admin/modulos/releases")
+            self.assertEqual(response.status_code, 200)
+            drafts = render.call_args.kwargs["drafts"]
+            current = next(row for row in drafts if row["id"] == self.active["id"])
+            self.assertTrue(current["bootstrap_active"])
+            self.assertFalse(current["bootstrap_history"])
+            self.assertFalse(render.call_args.kwargs["quick_publish_enabled"])
+
     def test_retired_old_release_can_be_deleted_after_active_removed(self):
         self.assertTrue(self.delete(self.active, retire_active=True).get_json()["ok"])
         self.assertTrue(self.delete(self.old, confirmed=True).get_json()["ok"])
