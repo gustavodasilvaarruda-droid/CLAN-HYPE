@@ -242,6 +242,20 @@ class AutomaticHypeClientUploadTests(unittest.TestCase):
         self.assertNotIn("hype_pokedex", [m["id"] for m in verify_auto_catalogue(
             signed_catalog_for_uploaded_mods(self.db))["mods"]])
 
+    def test_client_auto_activation_does_not_require_other_mods_manual_toggle(self):
+        with patch.dict(os.environ, {"HYPE_AUTO_SIMPLE_PUBLISH_ENABLED": "0"}):
+            result = self.upload(make_jar())
+            self.assertTrue(result["ok"], result)
+            self.assertTrue(result["auto_published"])
+            self.assertIsNotNone(self.active_client())
+
+    def test_approved_candidate_only_mode_never_publishes_unapproved_upload(self):
+        with patch.dict(os.environ, {"HYPE_AUTO_REQUIRE_APPROVED_CANDIDATE": "1"}):
+            result = self.upload(make_jar())
+        self.assertTrue(result["ok"], result)
+        self.assertFalse(result["auto_published"])
+        self.assertNotIn("bootstrap_publication", self.db.rows[0]["meta"])
+
     def test_disabled_distribution_keeps_client_private(self):
         with patch.dict(os.environ, {
             "HYPE_AUTO_SIGNED_CATALOG_ENABLED": "0",
