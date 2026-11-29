@@ -146,7 +146,7 @@
         + actions.length + ' ação(ões) selecionada(s)?';
       if (willPublish) confirmation += '\n\nOs JARs publicados poderão ser baixados publicamente, sem ofuscação automática.';
       if (willDelete) confirmation += '\n\nOs arquivos escolhidos para exclusão serão removidos definitivamente.';
-      if (willRetireActive) confirmation += '\n\nATENÇÃO: mods ATIVOS selecionados serão retirados do Bootstrap. Versões antigas NÃO voltarão automaticamente. Arquivos já instalados nos PCs não serão desinstalados.';
+      if (willRetireActive) confirmation += '\n\nATENÇÃO: os JARs ativos selecionados serão retirados da distribuição HYPE. Versões antigas NÃO voltarão automaticamente. Arquivos já instalados nos PCs só serão tratados na sincronização segura.';
       if (!window.confirm(confirmation)) return;
 
       busy = true;
@@ -186,7 +186,7 @@
         say('Aplicando alterações: ' + (completed.length + failures.length + 1) + '/' + (actions.length + files.length) + '...');
         try {
           const result = await performAction(task.action, task.id, task.ownerPilot, task.duplicate, task.active);
-          completed.push((task.action === 'publish' ? 'Publicado: ' : task.action === 'delete_active' ? 'Retirado e apagado: ' : 'Apagado: ') + task.modId);
+          completed.push((task.action === 'publish' ? 'Publicado: ' : task.action === 'delete_active' ? 'Retirado da distribuição e apagado: ' : 'Apagado: ') + task.modId);
           if (result.messages?.length) {
             // Per-file server messages are retained in the status summary.
           }

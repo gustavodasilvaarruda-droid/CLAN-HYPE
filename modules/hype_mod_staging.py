@@ -1318,25 +1318,37 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
             )
             is_active = bool(active and str(active["id"]) == str(draft_id))
             was_published = bool(meta.get("bootstrap_publication"))
-            if (was_published or is_active) and not is_simple_bootstrap_enabled():
+            # The private role-gated library is a separate distribution
+            # channel from the old public Bootstrap catalogue. Retiring a
+            # private JAR must not depend on the obsolete public-publish flags.
+            # A confirmed deletion retires *both* channels before touching
+            # stored bytes, so earlier JARs cannot silently become current.
+            latest_rows = (db.table(TABLE).select("id,meta")
+                           .eq("module_id", module_id)
+                           .order("created_at", desc=True)
+                           .order("id", desc=True)
+                           .limit(1).execute().data or [])
+            latest_private = bool(
+                latest_rows and str(latest_rows[0]["id"]) == str(draft_id)
+                and meta.get("library_upload") is True
+            )
+            retire_live = is_active or latest_private
+            if retire_live and request.form.get("confirm_live_retire") != "yes":
                 raise ValueError(
-                    "Não é seguro apagar uma release ativa no modo antigo de distribuição."
+                    "Este JAR é o mais recente na distribuição HYPE. "
+                    "Confirme 'Apagar e retirar da distribuição'."
                 )
-            if is_active and request.form.get("confirm_live_retire") != "yes":
-                raise ValueError(
-                    "Este é o mod ATIVO no Bootstrap. Confirme 'Apagar e retirar do Bootstrap'."
-                )
-            if (was_published and not is_active
+            if (was_published and not retire_live
                     and request.form.get("confirm_duplicate_retire") != "yes"):
                 raise ValueError(
                     "Confirme a exclusão do histórico publicado. O arquivo ativo permanece."
                 )
 
-            # Before deleting the active row, retire all older simple publications
-            # of the same mod, so removing the active row cannot trigger rollback.
-            # Always retire HISTORICAL receipts first. If a write fails, the
-            # active record is left untouched and its JAR is not deleted.
-            if is_active:
+            # Retire ALL older distribution receipts and private library
+            # eligibility. Otherwise deleting the most recent private JAR
+            # could automatically expose the previous one on the next sync.
+            # If a retirement write fails, the active JAR remains untouched.
+            if retire_live:
                 candidates = (db.table(TABLE).select(
                     "id,module_id,sha256,status,meta"
                 ).eq("module_id", module_id)
@@ -1353,10 +1365,13 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                     if str(record["id"]) == str(draft_id):
                         continue
                     old_meta = record.get("meta") or {}
-                    if not old_meta.get("bootstrap_publication"):
+                    if not old_meta.get("bootstrap_publication") and not old_meta.get("library_upload"):
                         continue
                     new_meta = dict(old_meta)
                     new_meta.pop("bootstrap_publication", None)
+                    if old_meta.get("library_upload"):
+                        new_meta["library_upload"] = False
+                        new_meta["private_library_retired"] = retirement
                     new_meta["bootstrap_retired"] = retirement
                     changed = (db.table(TABLE).update({"meta": new_meta})
                                .eq("id", record["id"])
@@ -1368,14 +1383,28 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                             "Não foi possível desativar todas as versões antigas. "
                             "O mod ativo foi preservado."
                         )
-                active_now = next(
-                    (item for item in latest_uploaded_mods(db)
-                     if item["module_id"] == module_id), None,
-                )
-                if not active_now or str(active_now["id"]) != str(draft_id):
+                # Protect against a concurrent replacement or publication.
+                # No historic row may become the eligible latest release.
+                latest_now = (db.table(TABLE).select("id")
+                              .eq("module_id", module_id)
+                              .order("created_at", desc=True)
+                              .order("id", desc=True)
+                              .limit(1).execute().data or [])
+                if latest_private and (
+                    not latest_now or str(latest_now[0]["id"]) != str(draft_id)
+                ):
                     raise ValueError(
-                        "A publicação ativa mudou durante a exclusão. Tente novamente."
+                        "Um novo JAR chegou durante a exclusão. O arquivo foi preservado; atualize a página."
                     )
+                if is_active:
+                    active_now = next(
+                        (item for item in latest_uploaded_mods(db)
+                         if item["module_id"] == module_id), None,
+                    )
+                    if not active_now or str(active_now["id"]) != str(draft_id):
+                        raise ValueError(
+                            "A publicação ativa mudou durante a exclusão. Tente novamente."
+                        )
 
             for job in jobs:
                 removed_job = (db.table(JOBS).delete().eq("id", job["id"])
@@ -1410,12 +1439,13 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                     registrar_log("excluir_jar_admin", "hype_mods", TABLE, str(draft_id),
                                   {"modulo": module_id, "sha256": sha,
                                    "retirado_do_bootstrap": is_active,
+                                   "retirado_da_biblioteca_privada": latest_private,
                                    "arquivos": len(paths)})
                 except Exception:
                     pass
             flash(
-                "JAR removido e mod retirado do catálogo do Bootstrap."
-                if is_active else "JAR removido da biblioteca sem alterar a versão ativa.",
+                "JAR removido e mod retirado da distribuição HYPE. Versões anteriores não serão reativadas."
+                if retire_live else "JAR histórico removido sem alterar a versão ativa.",
                 "sucesso",
             )
         except ValueError as exc:
