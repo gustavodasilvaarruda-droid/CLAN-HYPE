@@ -335,7 +335,7 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                     reason = "Versão anterior; não é mais oferecida para download"
             row["distribution_state"] = status
             row["distribution_label"] = reason
-            active = {"id": live_id} if live_id else None
+            active = next((r for r in rows if str(r.get("id")) == str(live_id)), None) if live_id else None
             is_redundant = bool(
                 isinstance(publication, dict) and active and not is_active
                 and active.get("sha256") == row.get("sha256")
@@ -909,6 +909,30 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                 )
                 flash("A assinatura privada do servidor está indisponível. A versão atual foi preservada. Verifique a configuração no Render.", "erro")
                 return respond_to_library()
+        # A normal drag-and-drop replacement must be checked just like the
+        # explicit "Substituir JAR" action. Otherwise an unsigned newest upload
+        # could replace the active role-gated release and break downloads.
+        from modules.hype_mod_update_access import MOD_TO_SITE_MODULE
+        from modules.hype_mod_pilot_scope import pilot_scope_status
+        def switch(name):
+            return os.getenv(name, "").strip().lower() in ("1", "true", "yes")
+        private_role_update = (
+            report["module_id"] in MOD_TO_SITE_MODULE
+            and switch("HYPE_AUTH_MOD_ENTITLEMENTS_ENABLED")
+            and switch("HYPE_PRIVATE_MOD_DOWNLOADS_ENABLED")
+            and switch("HYPE_PRIVATE_LIBRARY_UPDATES_ENABLED")
+            and pilot_scope_status() in ("clan_ready", "single_ready")
+        )
+        if private_role_update:
+            try:
+                from modules.hype_signed_release import VERSION as SIGNED_VERSION
+                from modules.hype_auto_signed_catalogue import _load_signing_key
+                if not SIGNED_VERSION.fullmatch(report["version"]):
+                    raise InvalidJar("Versão Fabric incompatível com a atualização assinada.")
+                _load_signing_key()
+            except Exception:
+                flash("Este mod não foi substituído: a assinatura privada ou a versão Fabric está inválida. A versão anterior foi preservada.", "erro")
+                return respond_to_library()
         # Universal Client/Bootstrap feed: a valid admin upload IS the publication.
         # Keep the separate role-gated private distribution unchanged.
         from modules.hype_universal_feed import _enabled as universal_enabled
@@ -1109,6 +1133,7 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
         uploaded = False
         uploaded_draft_id = None
         auto_client_verified = False
+        private_role_verified = False
         try:
             assert_private_bucket(db.storage)
             db.storage.from_(BUCKET).upload(
@@ -1137,6 +1162,18 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                 "meta": new_meta,
             }).execute()
             uploaded_draft_id = (saved.data or [{}])[0].get("id")
+            if private_role_update:
+                from modules.hype_mod_library_distribution import (
+                    find_latest_library_upload, read_library_original,
+                )
+                private_active = find_latest_library_upload(db, report["module_id"])
+                if (private_active is None
+                        or uploaded_draft_id is None
+                        or str(private_active[0]["id"]) != str(uploaded_draft_id)
+                        or private_active[1]["sha256"] != report["sha256"]):
+                    raise InvalidJar("Novo arquivo privado não assumiu a versão atual.")
+                read_library_original(db, private_active[0])
+                private_role_verified = True
             if universal_update:
                 from modules.hype_universal_feed import _latest as universal_latest, _bytes as universal_bytes
                 from modules.hype_universal_feed import _canonical as universal_canonical
@@ -1210,6 +1247,8 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                         "para a fila. Ainda NÃO foi ofuscado ou publicado.",
                         "sucesso",
                     )
+            elif private_role_verified:
+                flash(f"{report['module_id']} {report['version']} pronto no canal privado assinado. A versão anterior saiu do catálogo; somente cargos autorizados receberão o mod.", "sucesso")
             elif universal_update:
                 flash(f"{report['module_id']} {report['version']} ativo para atualizações "
                       "universais assinadas ao fechar o Minecraft.", "sucesso")
@@ -1255,7 +1294,7 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
             )
         return respond_to_library(
             draft_id=uploaded_draft_id,
-            auto_published=(auto_client_verified or
+            auto_published=(auto_client_verified or private_role_verified or
                             (universal_update and uploaded_draft_id is not None) or
                             (legacy_client and uploaded_draft_id is not None)),
         )
