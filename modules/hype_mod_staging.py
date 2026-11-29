@@ -907,11 +907,24 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                 )
                 flash("A assinatura privada do servidor está indisponível. A versão atual foi preservada. Verifique a configuração no Render.", "erro")
                 return respond_to_library()
+        # Universal Client/Bootstrap feed: a valid admin upload IS the publication.
+        # Keep the separate role-gated private distribution unchanged.
+        from modules.hype_universal_feed import _enabled as universal_enabled
+        universal_update = (report["module_id"] in ("hypeclient", "hypebootstrap")
+                            and universal_enabled())
+        if universal_update:
+            try:
+                from modules.hype_auto_signed_catalogue import _load_signing_key
+                _load_signing_key()
+            except Exception:
+                flash("Assinatura universal do Bootstrap/Client indisponível no Render. "
+                      "Nenhum JAR substituído.", "erro")
+                return respond_to_library()
         # On existing Bootstrap 1.9.6, Client updates use the Client's separate
         # legacy manifest. Refuse to accept a "published" upload if its signing
         # key is absent or incompatible with the already-installed Client.
         from modules.hype_client_legacy_auto import enabled as legacy_enabled
-        legacy_client = report["module_id"] == "hypeclient" and legacy_enabled()
+        legacy_client = (report["module_id"] == "hypeclient" and legacy_enabled()\n                         and not universal_update)
         if legacy_client and not legacy_client_ready():
             flash("O atualizador do HYPE Client não pode assinar esta versão. "
                   "A chave legada correspondente ao Client instalado precisa "
@@ -920,7 +933,7 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
         # The separate Bootstrap public catalogue is still optional; never
         # silently enable it or expose restricted modules.
         auto_client = (report["module_id"] == "hypeclient"
-                       and not legacy_client and is_auto_hypeclient_enabled())
+                       and not legacy_client and not universal_update and is_auto_hypeclient_enabled())
         auto_receipt = None
         if auto_client:
             try:
@@ -956,6 +969,45 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
             flash("Não foi possível conferir arquivos existentes. Nenhum novo registro criado.", "erro")
             return respond_to_library()
         if existing:
+            if universal_update:
+                # Re-upload the newest retired exact JAR to restore distribution.
+                newest = next((r for r in previous if r.get("module_id") == report["module_id"]), None)
+                if not newest or str(newest["id"]) != str(existing["id"]):
+                    flash("Este é um JAR histórico. Para ativar, envie a versão desejada "
+                          "com novo conteúdo.", "erro")
+                    return respond_to_library(draft_id=existing["id"], duplicate=True)
+                old_meta = dict(existing.get("meta") or {})
+                try:
+                    assert_private_bucket(db.storage)
+                    stored = db.storage.from_(BUCKET).download(existing["storage_path"])
+                    validate_binary(stored, expected_sha=report["sha256"])
+                    if stored != raw:
+                        raise InvalidJar("Arquivo armazenado diferente do original enviado.")
+                    new_meta = dict(old_meta, library_upload=True)
+                    new_meta.pop("private_library_retired", None)
+                    new_meta.pop("bootstrap_retired", None)
+                    written = (db.table(TABLE).update({"meta": new_meta})
+                               .eq("id", existing["id"]).eq("sha256", report["sha256"])
+                               .eq("status", existing["status"]).execute().data or [])
+                    if len(written) != 1:
+                        raise InvalidJar("Arquivo alterado durante o envio.")
+                    from modules.hype_universal_feed import _latest as universal_latest, _bytes as universal_bytes
+                    active = universal_latest(db, report["module_id"])
+                    if str(active["id"]) != str(existing["id"]):
+                        raise InvalidJar("O arquivo reativado não é a versão ativa.")
+                    universal_bytes(db, active)
+                except Exception:
+                    try:
+                        db.table(TABLE).update({"meta": old_meta}).eq(
+                            "id", existing["id"]).eq("sha256", report["sha256"]).execute()
+                    except Exception:
+                        pass
+                    flash("Não foi possível reativar no feed universal assinado. "
+                          "A versão anterior foi preservada.", "erro")
+                    return respond_to_library(draft_id=existing["id"], duplicate=True)
+                flash("JAR universal reativado automaticamente: "+report["module_id"], "sucesso")
+                return respond_to_library(draft_id=existing["id"], duplicate=True,
+                                          auto_published=True)
             if auto_client:
                 # Re-sending an archived HYPE Client activates that exact file
                 # without forcing another upload or creating duplicate storage.
@@ -1082,6 +1134,18 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                 "meta": new_meta,
             }).execute()
             uploaded_draft_id = (saved.data or [{}])[0].get("id")
+            if universal_update:
+                from modules.hype_universal_feed import _latest as universal_latest, _bytes as universal_bytes
+                from modules.hype_universal_feed import _canonical as universal_canonical
+                active = universal_latest(db, report["module_id"])
+                if (uploaded_draft_id is None
+                        or str(active["id"]) != str(uploaded_draft_id)
+                        or active["sha256"] != report["sha256"]):
+                    raise InvalidJar("JAR universal novo não ficou ativo no feed.")
+                universal_bytes(db, active)
+                # Fail before reporting success if signing is unavailable.
+                from modules.hype_auto_signed_catalogue import _load_signing_key
+                _load_signing_key().sign(universal_canonical(active))
             if legacy_client:
                 from modules.hype_client_legacy_auto import signed_current
                 if uploaded_draft_id is None:
@@ -1143,6 +1207,9 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                         "para a fila. Ainda NÃO foi ofuscado ou publicado.",
                         "sucesso",
                     )
+            elif universal_update:
+                flash(f"{report['module_id']} {report['version']} ativo para atualizações "
+                      "universais assinadas ao fechar o Minecraft.", "sucesso")
             elif legacy_client:
                 flash(f"HYPE Client {report['version']} ativado no atualizador "
                       "já instalado nos jogadores. Download validado; "
@@ -1186,6 +1253,7 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
         return respond_to_library(
             draft_id=uploaded_draft_id,
             auto_published=(auto_client_verified or
+                            (universal_update and uploaded_draft_id is not None) or
                             (legacy_client and uploaded_draft_id is not None)),
         )
 
