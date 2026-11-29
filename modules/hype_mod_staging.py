@@ -963,6 +963,7 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
         path = f'{report["module_id"]}/{uuid4().hex}/{report["sha256"]}.jar'
         uploaded = False
         uploaded_draft_id = None
+        auto_client_verified = False
         try:
             assert_private_bucket(db.storage)
             db.storage.from_(BUCKET).upload(
@@ -996,6 +997,7 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                     raise InvalidJar("O servidor não retornou o registro do novo HYPE Client.")
                 try:
                     verify_auto_client_live(uploaded_draft_id, report)
+                    auto_client_verified = True
                 except Exception:
                     # Never leave a failed candidate marked as distributed. A
                     # failed post-insert check must not replace the last good JAR.
@@ -1053,14 +1055,34 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
             else:
                 flash(f"Arquivo recebido! {report['name']} · {report['version']} guardado na biblioteca privada. Nenhuma atualização foi publicada.", "sucesso")
         except Exception:
+            from flask import current_app
+            current_app.logger.exception("Falha ao armazenar ou ativar JAR HYPE")
+            # Clean the saved draft as well as the storage object. Otherwise a
+            # failed publication looks like a duplicate on the next upload.
+            if uploaded_draft_id is not None:
+                try:
+                    db.table(TABLE).delete().eq("id", uploaded_draft_id).eq(
+                        "sha256", report["sha256"]
+                    ).execute()
+                except Exception:
+                    current_app.logger.exception(
+                        "Limpeza pendente de draft após falha na ativação HYPE"
+                    )
             if uploaded:
                 try:
                     db.storage.from_(BUCKET).remove([path])
                 except Exception:
-                    pass
-            flash("Falha no armazenamento privado. Verifique tabela, bucket e permissões.", "erro")
+                    current_app.logger.exception(
+                        "Limpeza pendente de JAR após falha na ativação HYPE"
+                    )
+            uploaded_draft_id = None
+            flash(
+                "Falha ao armazenar ou confirmar a ativação do JAR. "
+                "A versão anterior não foi retirada da distribuição.",
+                "erro",
+            )
         return respond_to_library(
-            draft_id=uploaded_draft_id, auto_published=bool(auto_client and uploaded_draft_id),
+            draft_id=uploaded_draft_id, auto_published=auto_client_verified,
         )
 
 
