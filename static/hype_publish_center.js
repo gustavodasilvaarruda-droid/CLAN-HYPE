@@ -10,12 +10,14 @@
     const fileInput = root.querySelector('#hpub-quick-file');
     const note = root.querySelector('#hpub-upload-file-note');
     const publishNew = root.querySelector('#hpub-publish-new');
+    const replaceFile = root.querySelector('#hpub-replace-file');
     const status = root.querySelector('#hpub-batch-status');
     const save = root.querySelector('#hpub-save-batch');
     const csrf = root.querySelector('#hpub-batch-csrf')?.value;
     const maxBytes = 10 * 1024 * 1024;
     const maxFiles = 30;
     let busy = false;
+    let pendingReplacement = null;
     if (!fileInput || !status || !save || !csrf) return;
 
     root.classList.add('hpub-js-enhanced');
@@ -214,6 +216,66 @@
           + ' etapa(s) concluída(s). A lista foi atualizada sem recarregar a página.');
       }
     }
+
+    // Replacement is deliberately separate from the public batch publisher.
+    // The server verifies the Fabric ID, signing availability and admin session.
+    root.addEventListener('click', event => {
+      const trigger = event.target.closest('[data-hpub-replace]');
+      if (!trigger || busy || !replaceFile) return;
+      pendingReplacement = {
+        modId: trigger.dataset.modId,
+        name: trigger.dataset.modName || trigger.dataset.modId
+      };
+      replaceFile.value = '';
+      replaceFile.click();
+    });
+
+    replaceFile?.addEventListener('change', async () => {
+      const target = pendingReplacement;
+      pendingReplacement = null;
+      const file = replaceFile.files?.[0];
+      if (!target || !file || busy) return;
+      const error = validateFiles([file]);
+      if (error) { say(error, true); return; }
+      const confirmed = window.confirm(
+        'Substituir o JAR privado de ' + target.name + '?'
+        + '\\n\\nNovo arquivo: ' + file.name
+        + '\\n\\nO arquivo anterior será preservado no histórico privado.'
+        + '\\nSomente jogadores autorizados poderão baixar a atualização.'
+        + '\\nA troca no PC acontecerá depois de fechar o Minecraft.'
+      );
+      if (!confirmed) return;
+
+      busy = true;
+      root.setAttribute('aria-busy', 'true');
+      save.disabled = true;
+      say('Validando e substituindo o JAR privado de ' + target.name + '...');
+      try {
+        const data = fields({ replace_module_id: target.modId });
+        data.set('jar', file, file.name);
+        const response = await post(toolbar.dataset.uploadUrl, data);
+        if (response.duplicate) {
+          throw new Error(
+            'Este JAR já existe na biblioteca. Nenhuma nova versão foi ativada.'
+          );
+        }
+        if (!response.draft_id) {
+          throw new Error('O servidor não confirmou a nova versão do JAR.');
+        }
+        await refreshLibrary();
+        say('Nova versão de ' + target.name
+          + ' salva na biblioteca privada. O JAR anterior foi preservado;'
+          + ' a sincronização será feita apenas para jogadores autorizados.');
+      } catch (err) {
+        say('Falha ao substituir ' + target.name + ': ' + err.message
+          + ' Confira a lista antes de repetir.', true);
+      } finally {
+        replaceFile.value = '';
+        busy = false;
+        root.removeAttribute('aria-busy');
+        save.disabled = false;
+      }
+    });
 
     form.addEventListener('submit', event => { event.preventDefault(); saveAll(); });
     save.addEventListener('click', saveAll);
