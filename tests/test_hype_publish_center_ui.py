@@ -48,7 +48,8 @@ class MinimalModLibraryTests(unittest.TestCase):
         self.assertIn("confirm_duplicate_retire", self.html)
         self.assertIn("confirm_live_retire", self.html)
         self.assertIn("delete_active", self.html)
-        self.assertIn("Apagar e retirar do Bootstrap", self.html)
+        self.assertIn("Apagar e retirar da distribuição", self.html)
+        self.assertIn("is_live_jar", self.html)
 
     def test_no_status_or_publication_wizard_visible(self):
         for old in ("status</", "hpub-publishing-tools",
