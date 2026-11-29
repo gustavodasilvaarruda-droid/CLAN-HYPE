@@ -255,7 +255,17 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                 and os.getenv("HYPE_AUTO_REQUIRE_APPROVED_CANDIDATE", "").lower()
                 not in ("1", "true", "yes"))
 
-    def respond_to_library(draft_id=None, duplicate=False):
+    def is_auto_hypeclient_enabled():
+        """Client-only signed Bootstrap activation, independent of the other mods'
+        optional manual-publication switch. Never enable a disabled download API.
+        """
+        return (
+            staging_enabled and _auto_client_distribution_enabled()
+            and os.getenv("HYPE_AUTO_REQUIRE_APPROVED_CANDIDATE", "").lower()
+            not in ("1", "true", "yes")
+        )
+
+    def respond_to_library(draft_id=None, duplicate=False, auto_published=False):
         """Keep legacy HTML forms working; batch UI receives an explicit result."""
         if request.headers.get("X-HYPE-BATCH") == "1":
             from flask import jsonify, get_flashed_messages
@@ -265,6 +275,7 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                 "messages": [{"type": category, "text": message} for category, message in messages],
                 "draft_id": str(draft_id) if draft_id is not None else None,
                 "duplicate": duplicate,
+                "auto_published": auto_published,
             })
         return redirect(url_for("hype_mod_admin.mod_releases"))
 
@@ -611,6 +622,7 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
             "admin_hype_mod_releases.html", drafts=drafts,
             protection_jobs=protection_jobs, staging_enabled=staging_enabled,
             quick_publish_enabled=quick_publish_enabled,
+            client_auto_publish_ready=is_auto_hypeclient_enabled(),
             report=None, error=None,
         )
 
@@ -759,6 +771,63 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
             flash("A publicação não pôde ser confirmada no catálogo assinado.", "erro")
         return respond_to_library()
 
+    def auto_client_publication(report, binary, filename, storage_path):
+        """Validate and prepare the HYPE Client public signed-catalogue receipt.
+
+        This path is explicitly restricted to the universal HYPE Client and the
+        already-enabled public Bootstrap channel. It does NOT activate the
+        separate offline-signed legacy HYPE Client /manifest.properties route.
+        """
+        if report["module_id"] != "hypeclient" or not is_auto_hypeclient_enabled():
+            return None
+        if report["compatibility"].get("minecraft") != "1.21.1":
+            raise InvalidJar(
+                "HYPE Client não ativado: fabric.mod.json deve exigir Minecraft 1.21.1."
+            )
+        # More than ZIP integrity: reject missing updater/entrypoints/resources.
+        check_fabric_classes(binary)
+        from modules.hype_auto_signed_catalogue import _eligible, _load_signing_key
+        _load_signing_key()  # Must match the public key pinned in Bootstrap.
+        publication = {
+            "source": "original", "module_id": "hypeclient",
+            "version": report["version"], "sha256": report["sha256"],
+            "published_by": session["usuario_email"],
+            "published_at": datetime.now(timezone.utc).isoformat(),
+        }
+        # Validate EXACTLY the fields that the existing signed catalogue uses
+        # before touching the old working release or making this new one public.
+        candidate = {
+            "module_id": "hypeclient", "version": report["version"],
+            "sha256": report["sha256"], "size_bytes": report["size_bytes"],
+            "storage_path": storage_path, "original_filename": filename,
+            "status": "aguardando_protecao",
+            "meta": {"library_upload": True, "bootstrap_publication": publication},
+        }
+        if not _eligible(candidate):
+            raise InvalidJar(
+                "HYPE Client não elegível para publicação automática. "
+                "Confira versão, tamanho e metadados Fabric."
+            )
+        return publication
+
+    def verify_auto_client_live(draft_id, report):
+        """Verify the signed index and exact downloadable binary after saving."""
+        from modules.hype_auto_signed_catalogue import (
+            signed_catalog_for_uploaded_mods, verify_auto_catalogue,
+            uploaded_mod_binary,
+        )
+        verified = verify_auto_catalogue(signed_catalog_for_uploaded_mods(db))
+        active = next(
+            (m for m in verified["mods"] if m["id"] == "hypeclient"), None,
+        )
+        if (not active or active["sha256"] != report["sha256"]
+                or active["version"] != report["version"]
+                or uploaded_mod_binary(db, "hypeclient", report["sha256"]) is None):
+            raise InvalidJar(
+                "O novo HYPE Client não apareceu no catálogo assinado. "
+                "A versão anterior deve ser preservada."
+            )
+
     @bp.post("/admin/modulos/releases/upload")
     def mod_release_upload():
         admin_only()
@@ -817,11 +886,32 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                 )
                 flash("A assinatura privada do servidor está indisponível. A versão atual foi preservada. Verifique a configuração no Render.", "erro")
                 return respond_to_library()
+        # The universal HYPE Client automatically enters the already-enabled
+        # signed Bootstrap catalogue. Other mods retain their explicit/role-based
+        # publication rules. Never silently enable a disabled public channel.
+        auto_client = report["module_id"] == "hypeclient" and is_auto_hypeclient_enabled()
+        auto_receipt = None
+        if auto_client:
+            try:
+                path_preview = f'{report["module_id"]}/{uuid4().hex}/{report["sha256"]}.jar'
+                auto_receipt = auto_client_publication(
+                    report, raw, file.filename or "", path_preview
+                )
+            except (InvalidJar, UnsafeBuild, InvalidRelease, ValueError) as exc:
+                flash("HYPE Client não enviado: " + str(exc)
+                      + " A versão em distribuição foi preservada.", "erro")
+                return respond_to_library()
+            except Exception:
+                flash(
+                    "Assinatura do HYPE Client indisponível. "
+                    "A versão ativa foi preservada; confira as chaves no Render.", "erro",
+                )
+                return respond_to_library()
         # Do not archive another exact copy of the same Fabric mod binary.
         # A new hash is an actual update, even if the version string is equal.
         try:
             previous = (db.table(TABLE)
-                        .select("id,module_id,version,sha256,status")
+                        .select("id,module_id,version,sha256,status,meta,storage_path,size_bytes,original_filename")
                         .order("created_at", desc=True).limit(1000)
                         .execute().data or [])
             existing = next(
@@ -835,6 +925,46 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
             flash("Não foi possível conferir arquivos existentes. Nenhum novo registro criado.", "erro")
             return respond_to_library()
         if existing:
+            if auto_client:
+                # Re-sending an archived HYPE Client activates that exact file
+                # without forcing another upload or creating duplicate storage.
+                old_meta = dict(existing.get("meta") or {})
+                if not old_meta.get("library_upload"):
+                    flash("Este JAR antigo não é um upload elegível para o catálogo.", "erro")
+                    return respond_to_library()
+                try:
+                    assert_private_bucket(db.storage)
+                    stored = db.storage.from_(BUCKET).download(existing["storage_path"])
+                    validate_binary(stored, expected_sha=report["sha256"])
+                    if stored != raw:
+                        raise InvalidJar("A cópia privada existente não confere com o envio.")
+                    updated_meta = dict(old_meta, bootstrap_publication=auto_receipt)
+                    written = (db.table(TABLE).update({"meta": updated_meta})
+                               .eq("id", existing["id"]).eq("sha256", report["sha256"])
+                               .eq("status", existing["status"]).execute().data or [])
+                    if len(written) != 1:
+                        raise InvalidJar("O arquivo mudou; tente novamente.")
+                    try:
+                        verify_auto_client_live(existing["id"], report)
+                    except Exception:
+                        db.table(TABLE).update({"meta": old_meta}).eq(
+                            "id", existing["id"]
+                        ).eq("sha256", report["sha256"]).execute()
+                        raise
+                except Exception:
+                    from flask import current_app
+                    current_app.logger.exception("Falha ao reativar HYPE Client existente")
+                    flash("Não foi possível confirmar a ativação do HYPE Client. "
+                          "Confira o catálogo; a versão anterior foi preservada.", "erro")
+                    return respond_to_library()
+                flash(
+                    "HYPE Client existente ativado automaticamente no catálogo "
+                    "assinado do Bootstrap. Não foi necessário reenviar o arquivo. "
+                    "O canal legado de atualizações continua independente.", "sucesso",
+                )
+                return respond_to_library(
+                    draft_id=existing["id"], duplicate=True, auto_published=True
+                )
             flash(
                 "Este arquivo já está na biblioteca. Nenhum arquivo foi apagado ou alterado. "
                 "Para atualizar, envie um JAR com conteúdo diferente.",
@@ -844,6 +974,7 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
         path = f'{report["module_id"]}/{uuid4().hex}/{report["sha256"]}.jar'
         uploaded = False
         uploaded_draft_id = None
+        auto_client_verified = False
         try:
             assert_private_bucket(db.storage)
             db.storage.from_(BUCKET).upload(
@@ -855,16 +986,36 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
             # Strict Fabric/ZIP/CRC validation was already done by inspect_original.
             # The release pipeline still performs full checks before distribution.
             static_audit = {"status": "not_requested"}
+            new_meta = {
+                "has_mixins": report["has_mixins"],
+                "requires_client": report["requires_client"],
+                "compatibility": report["compatibility"],
+                "static_audit": static_audit,
+                "library_upload": True, "mod_name": report["name"],
+            }
+            if auto_receipt is not None:
+                new_meta["bootstrap_publication"] = auto_receipt
             saved = db.table(TABLE).insert({
                 "module_id": report["module_id"], "version": report["version"],
                 "sha256": report["sha256"], "size_bytes": report["size_bytes"],
                 "original_filename": (file.filename or "")[:200], "storage_path": path,
                 "uploaded_by": session["usuario_email"], "status": "aguardando_protecao",
-                "meta": {"has_mixins": report["has_mixins"], "requires_client": report["requires_client"],
-                         "compatibility": report["compatibility"], "static_audit": static_audit,
-                         "library_upload": True, "mod_name": report["name"]},
+                "meta": new_meta,
             }).execute()
             uploaded_draft_id = (saved.data or [{}])[0].get("id")
+            if auto_client:
+                if uploaded_draft_id is None:
+                    raise InvalidJar("O servidor não retornou o registro do novo HYPE Client.")
+                try:
+                    verify_auto_client_live(uploaded_draft_id, report)
+                    auto_client_verified = True
+                except Exception:
+                    # Never leave a failed candidate marked as distributed. A
+                    # failed post-insert check must not replace the last good JAR.
+                    db.table(TABLE).update({
+                        "meta": dict(new_meta, bootstrap_publication=None),
+                    }).eq("id", uploaded_draft_id).eq("sha256", report["sha256"]).execute()
+                    raise
             if registrar_log:
                 try:
                     registrar_log("upload_jar_biblioteca", "hype_mods", TABLE,
@@ -905,16 +1056,45 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                         "para a fila. Ainda NÃO foi ofuscado ou publicado.",
                         "sucesso",
                     )
+            elif auto_client:
+                flash(
+                    f"HYPE Client {report['version']} ativado automaticamente no catálogo "
+                    "assinado do Bootstrap! O JAR anterior foi preservado. "
+                    "O atualizador legado do HYPE Client é um canal separado.",
+                    "sucesso",
+                )
             else:
                 flash(f"Arquivo recebido! {report['name']} · {report['version']} guardado na biblioteca privada. Nenhuma atualização foi publicada.", "sucesso")
         except Exception:
+            from flask import current_app
+            current_app.logger.exception("Falha ao armazenar ou ativar JAR HYPE")
+            # Clean the saved draft as well as the storage object. Otherwise a
+            # failed publication looks like a duplicate on the next upload.
+            if uploaded_draft_id is not None:
+                try:
+                    db.table(TABLE).delete().eq("id", uploaded_draft_id).eq(
+                        "sha256", report["sha256"]
+                    ).execute()
+                except Exception:
+                    current_app.logger.exception(
+                        "Limpeza pendente de draft após falha na ativação HYPE"
+                    )
             if uploaded:
                 try:
                     db.storage.from_(BUCKET).remove([path])
                 except Exception:
-                    pass
-            flash("Falha no armazenamento privado. Verifique tabela, bucket e permissões.", "erro")
-        return respond_to_library(draft_id=uploaded_draft_id)
+                    current_app.logger.exception(
+                        "Limpeza pendente de JAR após falha na ativação HYPE"
+                    )
+            uploaded_draft_id = None
+            flash(
+                "Falha ao armazenar ou confirmar a ativação do JAR. "
+                "A versão anterior não foi retirada da distribuição.",
+                "erro",
+            )
+        return respond_to_library(
+            draft_id=uploaded_draft_id, auto_published=auto_client_verified,
+        )
 
 
     @bp.post("/admin/modulos/releases/protegido")
