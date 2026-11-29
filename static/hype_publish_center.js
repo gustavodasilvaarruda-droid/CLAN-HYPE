@@ -239,10 +239,10 @@
       if (error) { say(error, true); return; }
       const confirmed = window.confirm(
         'Substituir o JAR privado de ' + target.name + '?'
-        + '\\n\\nNovo arquivo: ' + file.name
-        + '\\n\\nO arquivo anterior será preservado no histórico privado.'
-        + '\\nSomente jogadores autorizados poderão baixar a atualização.'
-        + '\\nA troca no PC acontecerá depois de fechar o Minecraft.'
+        + '\n\nNovo arquivo: ' + file.name
+        + '\n\nO arquivo anterior será preservado no histórico privado.'
+        + '\nSomente jogadores autorizados poderão baixar a atualização.'
+        + '\nA troca no PC acontecerá depois de fechar o Minecraft.'
       );
       if (!confirmed) return;
 
