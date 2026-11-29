@@ -8,8 +8,10 @@
       <div class="hpub-eyebrow">CLAN HYPE</div>
       <h1>Meus <em>Mods</em></h1>
       <p>Envie seus JARs e organize os mods em um só lugar. O HYPE Client será ativado automaticamente no catálogo assinado do Bootstrap quando o canal estiver habilitado e o arquivo passar nas verificações.</p>
-      {% if not quick_publish_enabled %}
-      <p class="hpub-warning" role="status">Canal de publicação automática indisponível: o HYPE Client enviado ficará somente na biblioteca privada até a distribuição assinada ser habilitada. Nenhum JAR será liberado sem confirmação do servidor.</p>
+      {% if not client_auto_publish_ready %}
+      <p class="hpub-warning" role="status">Atualização automática do HYPE Client indisponível: o canal assinado do Bootstrap está desabilitado ou exige aprovação prévia. Os JARs enviados ficam privados até que esse canal esteja configurado.</p>
+      {% elif not quick_publish_enabled %}
+      <p class="hpub-library-help"><strong>HYPE Client:</strong> a publicação automática está habilitada. Os demais mods continuam usando as regras próprias de distribuição e permissões.</p>
       {% endif %}
     </header>
 
