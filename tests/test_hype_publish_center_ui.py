@@ -51,6 +51,26 @@ class MinimalModLibraryTests(unittest.TestCase):
         self.assertIn("Apagar e retirar da distribuição", self.html)
         self.assertIn("is_live_jar", self.html)
 
+    def test_single_visible_jar_picker_and_cache_bust(self):
+        self.assertIn('id="hpub-quick-file"', self.html)
+        self.assertIn('id="hpub-replace-file"', self.html)
+        self.assertIn('#hpub-replace-file,#hpub-replace-file[hidden]{display:none!important}', self.css)
+        self.assertIn('#hpub-quick-file{position:absolute!important', self.css)
+        self.assertIn('hype_publish_center.css\' }}?v=13', self.html)
+        self.assertIn('hype_publish_center.js\' }}?v=12', self.html)
+
+    def test_mark_old_never_includes_latest_or_active_jar(self):
+        block = self.js.split("root.querySelector('#hpub-mark-deletable')", 1)[1]
+        block = block.split("root.querySelector('#hpub-clear-choices')", 1)[0]
+        self.assertIn("sel.dataset.active === '1'", block)
+        self.assertIn("sel.dataset.newest === '1'", block)
+        self.assertIn("sel.value = ''", block)
+        self.assertIn("sel.value = 'delete'", block)
+
+    def test_cached_delete_of_active_jar_promotes_to_confirmed_retirement(self):
+        self.assertIn("task.active && task.action === 'delete' ? 'delete_active'", self.js)
+        self.assertIn("confirm_live_retire", self.js)
+
     def test_no_status_or_publication_wizard_visible(self):
         for old in ("status</", "hpub-publishing-tools",
                     "hpub-summary", "hpub-flow", "hpub-publishing-tools",
