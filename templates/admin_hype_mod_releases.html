@@ -7,17 +7,17 @@
     <header class="hpub-top">
       <div class="hpub-eyebrow">CLAN HYPE</div>
       <h1>Meus <em>Mods</em></h1>
-      <p>Envie seus JARs e organize os mods em um só lugar. O HYPE Client será ativado automaticamente no catálogo assinado do Bootstrap quando o canal estiver habilitado e o arquivo passar nas verificações.</p>
+      <p>Envie seus JARs e organize os mods em um só lugar. O HYPE Client será atualizado pelo canal compatível com o Client já instalado quando a assinatura correta estiver habilitada. O Bootstrap continua sendo o instalador inicial.</p>
       {% if not client_auto_publish_ready %}
-      <p class="hpub-warning" role="status">Atualização automática do HYPE Client indisponível: o canal assinado do Bootstrap está desabilitado ou exige aprovação prévia. Os JARs enviados ficam privados até que esse canal esteja configurado.</p>
+      <p class="hpub-warning" role="status">Atualização automática do HYPE Client indisponível: falta ativar o canal compatível com o Client existente e sua assinatura. O envio isolado não atualiza jogadores; os JARs ficam privados.</p>
       {% elif not quick_publish_enabled %}
-      <p class="hpub-library-help"><strong>HYPE Client:</strong> a publicação automática está habilitada. Os demais mods continuam usando as regras próprias de distribuição e permissões.</p>
+      <p class="hpub-library-help"><strong>HYPE Client:</strong> o canal automático está habilitado. Os demais mods continuam usando suas próprias regras de distribuição e permissões.</p>
       {% endif %}
     </header>
 
     <section class="hpub-send" aria-labelledby="hpub-send-heading">
       <h2 id="hpub-send-heading">Enviar JAR</h2>
-      <p class="hpub-library-help"><strong>HYPE Client:</strong> não precisa de um botão separado para ativar. Se o canal assinado estiver habilitado, o envio de um JAR Fabric válido, com atualizador HYPE e Minecraft 1.21.1, publica automaticamente o original para o Bootstrap. Isso <strong>não</strong> ofusca o arquivo nem publica no atualizador legado.</p>
+      <p class="hpub-library-help"><strong>HYPE Client:</strong> sem botão extra. Quando o atualizador legado compatível estiver habilitado e assinado corretamente, um JAR novo e válido passa a ser a atualização distribuída aos jogadores. O site entrega exatamente o arquivo enviado, sem ofuscação automática. O Bootstrap 1.9.6 continua intocado.</p>
       {% if staging_enabled %}
         <form id="hpub-unified-upload-form" method="post"
               action="{{ url_for('hype_mod_admin.mod_release_upload') }}"
