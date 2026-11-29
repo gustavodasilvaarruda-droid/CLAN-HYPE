@@ -345,7 +345,7 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                 and not meta.get("owner_pilot")
             )
             row["bootstrap_active"] = is_active
-            row["bootstrap_history"] = bool(publication) and not is_active
+            row["bootstrap_history"] = bool(publication) and status == "replaced"
             row["bootstrap_duplicate"] = is_redundant
             candidate = meta.get("protected") or {}
             automatic = meta.get("automatic_review") or {}
