@@ -34,11 +34,11 @@ def make_jar(mod_id="hypeclient", version="1.0", updater=True, marker="A", minec
             "id": mod_id, "version": version,
             "depends": {"minecraft": minecraft},
         }))
-        archive.writestr("br/example/Main.class", b"\\xca\\xfe\\xba\\xbe" + marker.encode() * 1400)
+        archive.writestr("br/example/Main.class", bytes.fromhex("CAFEBABE") + marker.encode() * 1400)
         if updater:
             archive.writestr(
                 "br/clanhype/client/update/HypeAutoUpdateClient.class",
-                b"\\xca\\xfe\\xba\\xbe" + b"example updater",
+                bytes.fromhex("CAFEBABE") + b"example updater",
             )
     return data.getvalue()
 
