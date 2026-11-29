@@ -24,7 +24,9 @@ class Query:
     def limit(self, _number):
         return self
 
-    def order(self, *_args, **_kwargs):
+    def order(self, field, **kwargs):
+        self.orders = getattr(self, "orders", [])
+        self.orders.append((field, kwargs.get("desc", False)))
         return self
 
     def delete(self):
@@ -39,6 +41,8 @@ class Query:
         source = getattr(self.db, self.table)
         result = [row for row in source
                   if all(row.get(field) == value for field, value in self.filters)]
+        for field, reverse in reversed(getattr(self, "orders", [])):
+            result.sort(key=lambda row: str(row.get(field, "")), reverse=reverse)
         if self.deleting:
             for row in result:
                 source.remove(row)
