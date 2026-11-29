@@ -303,39 +303,10 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
         # public publication is disabled. The UI must use the SAME snapshot,
         # otherwise an active JAR is misleadingly shown as history and the
         # server rejects its deletion for lacking confirm_live_retire.
-        active_by_id = {}
-        try:
-            from modules.hype_auto_signed_catalogue import latest_uploaded_mods
-            active_by_id = {r["module_id"]: r for r in latest_uploaded_mods(db)}
-        except Exception:
-            # Fail closed: the delete route still enforces the live check.
-            active_by_id = {}
-        # The bootstrap ships a 10.0.42 Client seed which uses its own pinned
-        # update key and /hype-updates/manifest.properties, not the Bootstrap
-        # signed multi-mod catalogue. Show active only when that feed is valid.
-        try:
-            from modules.hype_client_legacy_auto import enabled, signed_current
-            if enabled():
-                live_client, _number, _manifest = signed_current(db)
-                active_by_id["hypeclient"] = live_client
-        except Exception:
-            active_by_id.pop("hypeclient", None)
-        # Active universal Client/Bootstrap must be the actual signed, downloadable JAR.
-        try:
-            from modules.hype_universal_feed import _enabled as universal_enabled
-            from modules.hype_universal_feed import _latest as universal_latest, _bytes as universal_bytes
-            if universal_enabled():
-                from modules.hype_auto_signed_catalogue import _load_signing_key
-                _load_signing_key()
-                for universal_id in ("hypeclient", "hypebootstrap"):
-                    try:
-                        row = universal_latest(db, universal_id)
-                        universal_bytes(db, row)
-                        active_by_id[universal_id] = row
-                    except Exception:
-                        active_by_id.pop(universal_id, None)
-        except Exception:
-            pass
+        # Use exactly the server's live signed/private delivery paths and
+        # current site permissions; catalog presence alone is not distribution.
+        from modules.hype_mod_distribution_status import distribution_statuses
+        distribution = distribution_statuses(db, rows)
         # Mark the newest entry independently of the legacy public catalogue:
         # authenticated mod updates always read the latest private library upload.
         from modules.hype_mod_update_access import MOD_TO_SITE_MODULE
@@ -349,8 +320,22 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
         for row in rows:
             meta = row.get("meta") or {}
             publication = meta.get("bootstrap_publication")
-            active = active_by_id.get(row.get("module_id"))
-            is_active = bool(active and str(active.get("id")) == str(row.get("id")))
+            live_id, status, reason = distribution.get(
+                row.get("module_id"), (None, "pending", "Distribuição não verificada")
+            )
+            is_active = bool(live_id and str(live_id) == str(row.get("id")))
+            if not is_active and not row["private_latest"] and status in ("live", "pilot"):
+                status = "replaced"
+                reason = "Versão anterior; não é mais oferecida para download"
+            elif not is_active and row.get("module_id") in distribution:
+                # Even a disabled channel cannot make an older JAR current.
+                first_id = next((r["id"] for r in rows if r.get("module_id") == row.get("module_id")), None)
+                if first_id is not None and str(row["id"]) != str(first_id):
+                    status = "replaced"
+                    reason = "Versão anterior; não é mais oferecida para download"
+            row["distribution_state"] = status
+            row["distribution_label"] = reason
+            active = {"id": live_id} if live_id else None
             is_redundant = bool(
                 isinstance(publication, dict) and active and not is_active
                 and active.get("sha256") == row.get("sha256")
