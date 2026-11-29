@@ -285,6 +285,16 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
             except Exception:
                 # Fail closed: never mark a row deletable without a known live copy.
                 active_by_id = {}
+        # Mark the newest entry independently of the legacy public catalogue:
+        # authenticated mod updates always read the latest private library upload.
+        from modules.hype_mod_update_access import MOD_TO_SITE_MODULE
+        private_latest_seen = set()
+        for row in rows:
+            mod_id = row.get("module_id")
+            row["private_latest"] = (
+                mod_id in MOD_TO_SITE_MODULE and mod_id not in private_latest_seen
+            )
+            private_latest_seen.add(mod_id)
         for row in rows:
             meta = row.get("meta") or {}
             publication = meta.get("bootstrap_publication")
@@ -761,6 +771,34 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
         except InvalidJar as exc:
             flash(str(exc), "erro")
             return respond_to_library()
+        # Explicit private replacement: fail closed if the uploaded JAR has a
+        # different Fabric ID or this module has no authenticated delivery path.
+        # This NEVER opts in to the public Bootstrap catalogue.
+        replace_id = (request.form.get("replace_module_id") or "").strip()
+        if replace_id:
+            from modules.hype_mod_update_access import MOD_TO_SITE_MODULE
+            if (replace_id not in MOD_TO_SITE_MODULE
+                    or report["module_id"] != replace_id):
+                flash("Substituição recusada: o JAR precisa ser do mesmo mod autorizado.", "erro")
+                return respond_to_library()
+            filename = file.filename or ""
+            if ("/" in filename or "\\" in filename
+                    or not filename.lower().endswith(".jar")):
+                flash("Nome de arquivo inválido para substituição.", "erro")
+                return respond_to_library()
+            try:
+                known = (db.table(TABLE).select("id").eq("module_id", replace_id)
+                         .limit(1).execute().data or [])
+                if not known:
+                    flash("Mod não encontrado na biblioteca. Use Enviar JAR.", "erro")
+                    return respond_to_library()
+                # The authenticated delivery API signs metadata using this key.
+                # Do not supersede a working release if new metadata cannot be signed.
+                from modules.hype_auto_signed_catalogue import _load_signing_key
+                _load_signing_key()
+            except Exception:
+                flash("A substituição privada não está disponível: confira a assinatura e a biblioteca.", "erro")
+                return respond_to_library()
         # Do not archive another exact copy of the same Fabric mod binary.
         # A new hash is an actual update, even if the version string is equal.
         try:
