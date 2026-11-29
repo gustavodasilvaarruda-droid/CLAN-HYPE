@@ -255,9 +255,9 @@
         data.set('jar', file, file.name);
         const response = await post(toolbar.dataset.uploadUrl, data);
         if (response.duplicate) {
-          throw new Error(
-            'Este JAR já existe na biblioteca. Nenhuma nova versão foi ativada.'
-          );
+          await refreshLibrary();
+          say('Este JAR já está armazenado em Meus Mods. Nenhum arquivo foi apagado ou substituído. Para atualizar, envie uma versão com conteúdo diferente.');
+          return;
         }
         if (!response.draft_id) {
           throw new Error('O servidor não confirmou a nova versão do JAR.');
