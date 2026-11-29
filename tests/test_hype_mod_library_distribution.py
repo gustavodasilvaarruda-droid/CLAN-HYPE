@@ -116,6 +116,8 @@ class LibraryDistributionTests(unittest.TestCase):
         cases = [
             {"status": "rejeitado"},
             {"meta": {}},
+            {"meta": {"library_upload": True, "private_library_retired": True}},
+            {"meta": {"library_upload": True, "bootstrap_retired": True}},
             {"storage_path": "../suspicious.jar"},
             {"original_filename": "evil/other.jar"},
             {"version": "../../unsafe"},
