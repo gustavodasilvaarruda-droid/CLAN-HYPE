@@ -186,6 +186,43 @@ class DuplicateCleanupTests(unittest.TestCase):
         from modules.hype_auto_signed_catalogue import latest_uploaded_mods
         self.assertEqual(latest_uploaded_mods(self.db), [])
 
+    def test_private_active_can_be_deleted_with_legacy_public_flags_disabled(self):
+        # Production uses authenticated mod delivery, not the old public
+        # catalogue. Removing an active private JAR must still be possible.
+        with patch.dict(os.environ, {
+            "HYPE_AUTO_SIMPLE_PUBLISH_ENABLED": "0",
+            "HYPE_AUTO_SIGNED_CATALOG_ENABLED": "0",
+            "HYPE_AUTO_SIGNED_DOWNLOADS_ENABLED": "0",
+        }):
+            self.db.hype_mod_release_drafts = [self.active, self.old]
+            denied = self.delete(self.active, retire_active=False)
+            self.assertFalse(denied.get_json()["ok"])
+            self.assertEqual(self.db.storage.removed, [])
+
+            result = self.delete(self.active, retire_active=True)
+            self.assertTrue(result.get_json(), result.data)
+            self.assertTrue(result.get_json()["ok"], result.get_json())
+            self.assertEqual(self.db.storage.removed, [self.active["storage_path"]])
+            self.assertEqual(self.db.hype_mod_release_drafts, [self.old])
+            self.assertIs(self.old["meta"]["library_upload"], False)
+            self.assertNotIn("bootstrap_publication", self.old["meta"])
+            from modules.hype_auto_signed_catalogue import latest_uploaded_mods
+            self.assertEqual(latest_uploaded_mods(self.db), [])
+
+    def test_private_active_linked_to_signed_release_stays_protected(self):
+        with patch.dict(os.environ, {"HYPE_AUTO_SIMPLE_PUBLISH_ENABLED": "0"}):
+            self.db.hype_mod_release_drafts = [self.active, self.old]
+            self.db.hype_mod_restricted_releases.append({
+                "draft_id": self.active["id"],
+                "release": 55,
+                "storage_path": self.active["storage_path"],
+            })
+            response = self.delete(self.active, retire_active=True)
+            self.assertFalse(response.get_json()["ok"])
+            self.assertEqual(self.db.storage.removed, [])
+            self.assertEqual(len(self.db.hype_mod_release_drafts), 2)
+            self.assertIs(self.old["meta"]["library_upload"], True)
+
     def test_retired_old_release_can_be_deleted_after_active_removed(self):
         self.assertTrue(self.delete(self.active, retire_active=True).get_json()["ok"])
         self.assertTrue(self.delete(self.old, confirmed=True).get_json()["ok"])
