@@ -75,6 +75,7 @@ class Query:
         self.count = None
         self.insert_data = None
         self.update_data = None
+        self.deleting = False
 
     def select(self, *_fields):
         return self
@@ -100,6 +101,10 @@ class Query:
         self.update_data = values
         return self
 
+    def delete(self):
+        self.deleting = True
+        return self
+
     def execute(self):
         if self.insert_data is not None:
             new = dict(self.insert_data)
@@ -121,7 +126,11 @@ class Query:
         if self.update_data is not None:
             for row in selected:
                 row.update(self.update_data)
-        return SimpleNamespace(data=[dict(row) for row in selected])
+        result = [dict(row) for row in selected]
+        if self.deleting:
+            for row in selected:
+                self.db.rows.remove(row)
+        return SimpleNamespace(data=result)
 
 
 class DB:
@@ -242,6 +251,21 @@ class AutomaticHypeClientUploadTests(unittest.TestCase):
         self.assertTrue(result["ok"], result)
         self.assertFalse(result["auto_published"])
         self.assertNotIn("bootstrap_publication", self.db.rows[0]["meta"])
+
+    def test_failed_post_insert_signature_check_rolls_back_without_orphan(self):
+        old = make_jar()
+        self.assertTrue(self.upload(old)["auto_published"])
+        paths = set(self.db.storage.blobs)
+        with patch(
+            "modules.hype_auto_signed_catalogue.verify_auto_catalogue",
+            side_effect=RuntimeError("simulated signed-catalogue error"),
+        ):
+            result = self.upload(make_jar(version="2.0", marker="D"))
+        self.assertFalse(result["ok"], result)
+        self.assertFalse(result["auto_published"])
+        self.assertEqual(len(self.db.rows), 1)
+        self.assertEqual(set(self.db.storage.blobs), paths)
+        self.assertEqual(self.active_client()["sha256"], hashlib.sha256(old).hexdigest())
 
     def test_missing_key_rejects_client_and_preserves_current_binary(self):
         old = make_jar()
