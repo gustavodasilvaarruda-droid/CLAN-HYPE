@@ -919,7 +919,8 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
             return respond_to_library()
         # The separate Bootstrap public catalogue is still optional; never
         # silently enable it or expose restricted modules.
-        auto_client = report["module_id"] == "hypeclient" and is_auto_hypeclient_enabled()
+        auto_client = (report["module_id"] == "hypeclient"
+                       and not legacy_client and is_auto_hypeclient_enabled())
         auto_receipt = None
         if auto_client:
             try:
