@@ -1,20 +1,21 @@
 {% extends 'hype_app_base.html' %}
 {% block title %}HYPE | Mods{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{{ url_for('static', filename='hype_publish_center.css') }}?v=14">
+<link rel="stylesheet" href="{{ url_for('static', filename='hype_publish_center.css') }}?v=15">
 <section class="hpub-page" id="hpub-app">
   <div class="hpub-shell">
     <header class="hpub-top">
       <div class="hpub-eyebrow">CLAN HYPE</div>
       <h1>Meus <em>Mods</em></h1>
-      <p>Escolha vários JARs, marque os mods que deseja publicar ou apagar e use <strong>Salvar tudo</strong> uma única vez. A página não será recarregada.</p>
+      <p>Envie seus JARs e organize os mods em um só lugar. O HYPE Client será ativado automaticamente no catálogo assinado do Bootstrap quando o canal estiver habilitado e o arquivo passar nas verificações.</p>
       {% if not quick_publish_enabled %}
-      <p class="hpub-warning" role="status">Publicação automática ainda não ativada no servidor. Os arquivos enviados continuam privados.</p>
+      <p class="hpub-warning" role="status">Canal de publicação automática indisponível: o HYPE Client enviado ficará somente na biblioteca privada até a distribuição assinada ser habilitada. Nenhum JAR será liberado sem confirmação do servidor.</p>
       {% endif %}
     </header>
 
     <section class="hpub-send" aria-labelledby="hpub-send-heading">
       <h2 id="hpub-send-heading">Enviar JAR</h2>
+      <p class="hpub-library-help"><strong>HYPE Client:</strong> não precisa de um botão separado para ativar. Se o canal assinado estiver habilitado, o envio de um JAR Fabric válido, com atualizador HYPE e Minecraft 1.21.1, publica automaticamente o original para o Bootstrap. Isso <strong>não</strong> ofusca o arquivo nem publica no atualizador legado.</p>
       {% if staging_enabled %}
         <form id="hpub-unified-upload-form" method="post"
               action="{{ url_for('hype_mod_admin.mod_release_upload') }}"
@@ -184,5 +185,5 @@
     {% endif %}
   </div>
 </section>
-<script src="{{ url_for('static', filename='hype_publish_center.js') }}?v=13" defer></script>
+<script src="{{ url_for('static', filename='hype_publish_center.js') }}?v=14" defer></script>
 {% endblock %}
