@@ -6,10 +6,12 @@ on:
       - 'modules/hype_mod_catalog.py'
       - 'modules/hype_auto_signed_catalogue.py'
       - 'modules/hype_client_legacy_auto.py'
+      - 'modules/hype_universal_feed.py'
       - 'tests/test_hype_updates.py'
       - 'tests/test_hype_mod_catalog.py'
       - 'tests/test_hype_auto_signed_catalogue.py'
       - 'tests/test_hype_client_legacy_auto.py'
+      - 'tests/test_hype_universal_feed.py'
       - '.github/workflows/hype_auto_update_tests.yml'
   push:
     branches:
@@ -19,10 +21,12 @@ on:
       - 'modules/hype_mod_catalog.py'
       - 'modules/hype_auto_signed_catalogue.py'
       - 'modules/hype_client_legacy_auto.py'
+      - 'modules/hype_universal_feed.py'
       - 'tests/test_hype_updates.py'
       - 'tests/test_hype_mod_catalog.py'
       - 'tests/test_hype_auto_signed_catalogue.py'
       - 'tests/test_hype_client_legacy_auto.py'
+      - 'tests/test_hype_universal_feed.py'
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -36,3 +40,4 @@ jobs:
       - run: python -m unittest discover -s tests -p test_hype_mod_catalog.py -v
       - run: python -m unittest discover -s tests -p test_hype_auto_signed_catalogue.py -v
       - run: python -m unittest discover -s tests -p test_hype_client_legacy_auto.py -v
+      - run: python -m unittest discover -s tests -p test_hype_universal_feed.py -v
