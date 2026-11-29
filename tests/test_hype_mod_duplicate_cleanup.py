@@ -247,7 +247,10 @@ class DuplicateCleanupTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             drafts = render.call_args.kwargs["drafts"]
             current = next(row for row in drafts if row["id"] == self.active["id"])
-            self.assertTrue(current["bootstrap_active"])
+            # An archived library upload is not an actively deliverable JAR
+            # while the authenticated rollout is OFF. Do not show a false badge.
+            self.assertFalse(current["bootstrap_active"])
+            self.assertEqual(current["distribution_state"], "disabled")
             self.assertFalse(current["bootstrap_history"])
             self.assertFalse(render.call_args.kwargs["quick_publish_enabled"])
 
