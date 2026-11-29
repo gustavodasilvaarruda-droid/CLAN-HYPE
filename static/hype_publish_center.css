@@ -79,3 +79,10 @@
 /* Private replacement is distinct from public release and destructive delete. */
 .hpub-replace-button{border-color:rgba(125,208,183,.64);background:rgba(51,132,106,.16);color:#c5f1df}
 .hpub-status-private{color:#c5f1df;background:rgba(51,132,106,.12);border-color:rgba(125,208,183,.24)}
+
+/* One accessible upload chooser: the gold drop zone opens the file picker.
+   Keep the native input visually hidden (not display:none) for label support.
+   The replacement chooser must never appear as a second field. */
+#hpub-quick-file{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
+#hpub-replace-file,#hpub-replace-file[hidden]{display:none!important}
+.hpub-drop:focus-within{outline:2px solid #f4d88d;outline-offset:3px}
