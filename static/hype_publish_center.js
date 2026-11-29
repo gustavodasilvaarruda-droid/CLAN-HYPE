@@ -163,7 +163,8 @@
       const willRetireActive = actions.some(t => t.action === 'delete_active');
       let confirmation = 'Confirmar ' + files.length + ' novo(s) arquivo(s) e '
         + actions.length + ' ação(ões) selecionada(s)?';
-      if (willPublish) confirmation += '\n\nOs JARs publicados poderão ser baixados publicamente, sem ofuscação automática.';
+      if (files.length) confirmation += '\n\nHYPE Client: se o canal público assinado estiver habilitado, um JAR válido será ativado automaticamente após o envio. O arquivo original poderá ser baixado sem ofuscação adicional.';
+      if (willPublish) confirmation += '\n\nOs outros JARs publicados poderão ser baixados publicamente, sem ofuscação automática.';
       if (willDelete) confirmation += '\n\nOs arquivos escolhidos para exclusão serão removidos definitivamente.';
       if (willRetireActive) confirmation += '\n\nATENÇÃO: os JARs ativos selecionados serão retirados da distribuição HYPE. Versões antigas NÃO voltarão automaticamente. Arquivos já instalados nos PCs só serão tratados na sincronização segura.';
       if (!window.confirm(confirmation)) return;
@@ -183,8 +184,9 @@
           const data = fields({});
           data.set('jar', file, file.name);
           const uploaded = await post(toolbar.dataset.uploadUrl, data);
-          completed.push((uploaded.duplicate ? 'Já existia: ' : 'Enviado: ') + file.name);
-          if (publishNew?.checked) {
+          completed.push((uploaded.auto_published ? 'HYPE Client ativado automaticamente: ' :
+            uploaded.duplicate ? 'Já existia: ' : 'Enviado: ') + file.name);
+          if (publishNew?.checked && !uploaded.auto_published) {
             if (!uploaded.draft_id) {
               throw new Error('O envio foi registrado, mas o servidor não informou o ID para publicar.');
             }
