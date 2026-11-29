@@ -786,18 +786,33 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                     or not filename.lower().endswith(".jar")):
                 flash("Nome de arquivo inválido para substituição.", "erro")
                 return respond_to_library()
+            # Validate the exact constraints of the private authenticated
+            # catalogue *before* superseding the currently working upload.
+            from modules.hype_signed_release import VERSION as SIGNED_VERSION
+            if not SIGNED_VERSION.fullmatch(report["version"]):
+                flash("A versão do JAR não é compatível com o atualizador privado. Corrija fabric.mod.json.", "erro")
+                return respond_to_library()
             try:
                 known = (db.table(TABLE).select("id").eq("module_id", replace_id)
                          .limit(1).execute().data or [])
-                if not known:
-                    flash("Mod não encontrado na biblioteca. Use Enviar JAR.", "erro")
-                    return respond_to_library()
-                # The authenticated delivery API signs metadata using this key.
-                # Do not supersede a working release if new metadata cannot be signed.
+            except Exception:
+                flash("Não foi possível consultar os arquivos anteriores. Tente novamente.", "erro")
+                return respond_to_library()
+            if not known:
+                flash("Mod não encontrado na biblioteca. Use Enviar JAR.", "erro")
+                return respond_to_library()
+            # The authenticated delivery API signs metadata using this key.
+            # Do not supersede a working release if new metadata cannot be signed.
+            try:
                 from modules.hype_auto_signed_catalogue import _load_signing_key
                 _load_signing_key()
             except Exception:
-                flash("A substituição privada não está disponível: confira a assinatura e a biblioteca.", "erro")
+                from flask import current_app
+                current_app.logger.warning(
+                    "Assinatura do catalogo privado indisponivel na substituicao do mod %s",
+                    replace_id,
+                )
+                flash("A assinatura privada do servidor está indisponível. A versão atual foi preservada. Verifique a configuração no Render.", "erro")
                 return respond_to_library()
         # Do not archive another exact copy of the same Fabric mod binary.
         # A new hash is an actual update, even if the version string is equal.
@@ -817,7 +832,11 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
             flash("Não foi possível conferir arquivos existentes. Nenhum novo registro criado.", "erro")
             return respond_to_library()
         if existing:
-            flash("Esse JAR já existe na biblioteca; evitei criar outra cópia.", "sucesso")
+            flash(
+                "Este arquivo já está na biblioteca. Nenhum arquivo foi apagado ou alterado. "
+                "Para atualizar, envie um JAR com conteúdo diferente.",
+                "sucesso",
+            )
             return respond_to_library(draft_id=existing["id"], duplicate=True)
         path = f'{report["module_id"]}/{uuid4().hex}/{report["sha256"]}.jar'
         uploaded = False
