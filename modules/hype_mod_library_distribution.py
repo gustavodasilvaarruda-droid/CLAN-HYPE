@@ -31,6 +31,8 @@ def _verified_row(row, mod_id):
         raise LibraryReleaseUnavailable("ID do arquivo HYPE diferente do solicitado")
     meta = row.get("meta")
     if (not isinstance(meta, dict) or meta.get("library_upload") is not True
+            or meta.get("private_library_retired") is True
+            or meta.get("bootstrap_retired") is True
             or row.get("status") not in UPLOAD_STATES):
         raise LibraryReleaseUnavailable("Ultimo arquivo HYPE nao esta disponivel")
     version, sha, size = row.get("version"), row.get("sha256"), row.get("size_bytes")
