@@ -1,7 +1,7 @@
 {% extends 'hype_app_base.html' %}
 {% block title %}HYPE | Mods{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{{ url_for('static', filename='hype_publish_center.css') }}?v=15">
+<link rel="stylesheet" href="{{ url_for('static', filename='hype_publish_center.css') }}?v=16">
 <section class="hpub-page" id="hpub-app">
   <div class="hpub-shell">
     <header class="hpub-top">
@@ -61,7 +61,8 @@
 
     <section class="hpub-library" aria-labelledby="hpub-library-title">
       <h2 id="hpub-library-title">Arquivos por mod</h2>
-      <p class="hpub-library-help"><strong>Substituir JAR:</strong> envia uma nova versão do mesmo mod para a biblioteca privada, sem apagar a anterior e sem publicar no catálogo público. Jogadores com permissão recebem a nova versão pela sincronização segura do Bootstrap. A instalação ocorre após fechar o Minecraft.</p>
+      <p class="hpub-library-help"><strong>Troca automática:</strong> ao enviar um novo JAR com o mesmo Fabric ID, ele assume a versão mais recente e o antigo sai imediatamente do canal de atualização. O arquivo anterior fica apenas no histórico privado, não é instalado pelo atualizador. Para um Fabric ID novo, configure o módulo e os cargos no site antes de distribuir.</p>
+      <p class="hpub-library-help"><strong>Status real:</strong> “Ativo na distribuição HYPE” aparece somente quando a versão está disponível no canal assinado e com acesso permitido. Esse status não significa que todos os jogadores já instalaram o mod.</p>
       <p class="hpub-library-help"><strong>Apagar JAR ativo:</strong> você pode retirar o arquivo mais recente, mesmo com a distribuição pública antiga desativada. Versões anteriores não serão reativadas. Arquivos vinculados a releases assinadas ou operações de proteção em andamento continuam protegidos.</p>
       {% for mod_id, mod_files in drafts|groupby('module_id') %}
       <details class="hpub-folder" data-hpub-mod-folder data-mod-id="{{ mod_id }}" {% if mod_id == 'hypeclient' %}open{% endif %}>
@@ -111,11 +112,26 @@
               <span class="hpub-file-status hpub-status-private">Mais recente · biblioteca privada</span>
               {% endif %}
               {% if is_active %}
-              <span class="hpub-file-status hpub-status-active">{{ "✓ Ativo no Bootstrap" if quick_publish_enabled else "✓ Ativo na distribuição HYPE" }}</span>
+              <span class="hpub-file-status hpub-status-active" title="{{ item.distribution_label }}">✓ Ativo na distribuição HYPE</span>
+              {% elif item.distribution_state == 'pilot' %}
+              <span class="hpub-file-status hpub-status-waiting" title="{{ item.distribution_label }}">Somente conta de teste</span>
               {% elif is_duplicate %}
               <span class="hpub-file-status hpub-status-copy">Cópia repetida · inativa</span>
-              {% elif is_history %}
-              <span class="hpub-file-status hpub-status-history">Versão anterior · histórico</span>
+              {% elif item.distribution_state == 'replaced' or is_history %}
+              <span class="hpub-file-status hpub-status-history">Substituído · fora da distribuição</span>
+              {% elif item.distribution_state == 'unmapped' %}
+              <span class="hpub-file-status hpub-status-waiting">Mod novo · configurar cargos</span>
+              {% elif item.distribution_state == 'blocked' %}
+              <span class="hpub-file-status hpub-status-waiting">Sem permissão ativa</span>
+              {% elif item.distribution_state == 'disabled' %}
+              <span class="hpub-file-status hpub-status-waiting">Canal de atualização desativado</span>
+              {% elif item.distribution_state == 'unavailable' %}
+              <span class="hpub-file-status hpub-status-waiting">Distribuição indisponível</span>
+              {% else %}
+              <span class="hpub-file-status hpub-status-waiting">Aguardando distribuição</span>
+              {% endif %}
+              {% if item.distribution_state != 'replaced' %}
+              <small class="hpub-status-note">{{ item.distribution_label }}</small>
               {% endif %}
               {% if can_publish %}
               <form method="post" action="{{ url_for('hype_mod_admin.mod_release_distribute_bootstrap') }}"
@@ -187,5 +203,5 @@
     {% endif %}
   </div>
 </section>
-<script src="{{ url_for('static', filename='hype_publish_center.js') }}?v=14" defer></script>
+<script src="{{ url_for('static', filename='hype_publish_center.js') }}?v=15" defer></script>
 {% endblock %}

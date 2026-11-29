@@ -5,6 +5,10 @@ on:
     paths:
       - "modules/hype_mod_admin.py"
       - "modules/hype_mod_staging.py"
+      - "modules/hype_mod_distribution_status.py"
+      - "modules/hype_auto_signed_catalogue.py"
+      - "modules/hype_mod_library_distribution.py"
+      - "tests/test_hype_mod_distribution_status.py"
       - "modules/hype_signed_release.py"
       - "modules/hype_updates.py"
       - "sql/20261121_hype_mod_published_releases.sql"
