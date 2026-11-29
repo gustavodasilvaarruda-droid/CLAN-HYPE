@@ -59,7 +59,7 @@
     <section class="hpub-library" aria-labelledby="hpub-library-title">
       <h2 id="hpub-library-title">Arquivos por mod</h2>
       <p class="hpub-library-help"><strong>Substituir JAR:</strong> envia uma nova versão do mesmo mod para a biblioteca privada, sem apagar a anterior e sem publicar no catálogo público. Jogadores com permissão recebem a nova versão pela sincronização segura do Bootstrap. A instalação ocorre após fechar o Minecraft.</p>
-      <p class="hpub-library-help"><strong>Ativo no Bootstrap:</strong> indica uma publicação no canal legado. Remover um arquivo vinculado a outra release assinada continua bloqueado por segurança.</p>
+      <p class="hpub-library-help"><strong>Apagar JAR ativo:</strong> você pode retirar o arquivo mais recente, mesmo com a distribuição pública antiga desativada. Versões anteriores não serão reativadas. Arquivos vinculados a releases assinadas ou operações de proteção em andamento continuam protegidos.</p>
       {% for mod_id, mod_files in drafts|groupby('module_id') %}
       <details class="hpub-folder" data-hpub-mod-folder {% if mod_id == 'hypeclient' %}open{% endif %}>
         <summary>
@@ -85,6 +85,7 @@
             </div>
             {% set published_before = meta.get('bootstrap_publication') and meta.bootstrap_publication.sha256 == item.sha256 %}
             {% set is_active = item.bootstrap_active|default(false) %}
+            {% set is_live_jar = is_active or (item.private_latest|default(false) and meta.get('library_upload')) %}
             {% set is_duplicate = item.bootstrap_duplicate|default(false) %}
             {% set is_history = item.bootstrap_history|default(false) %}
             {% set can_publish = quick_publish_enabled and item.status != 'rejeitado'
@@ -124,16 +125,16 @@
               {% endif %}
               {% if can_delete %}
               <form method="post" action="{{ url_for('hype_mod_admin.mod_release_delete') }}"
-                    onsubmit="return confirm({% if is_active %}'ATENÇÃO: retirar o mod ativo do Bootstrap e apagar o JAR? Versões antigas NÃO serão reativadas automaticamente. Jogadores que já têm o mod instalado continuarão com ele até outra atualização.'{% elif meta.get('owner_pilot') %}'Este arquivo está em um teste antigo do proprietário. Retirar do teste e apagar definitivamente?'{% else %}'Apagar este arquivo da biblioteca?'{% endif %});">
+                    onsubmit="return confirm({% if is_live_jar %}'ATENÇÃO: apagar o JAR atual e retirar o mod da distribuição HYPE? Versões antigas NÃO serão reativadas automaticamente. Jogadores que já têm o mod instalado continuarão com ele até a próxima sincronização segura.'{% elif meta.get('owner_pilot') %}'Este arquivo está em um teste antigo do proprietário. Retirar do teste e apagar definitivamente?'{% else %}'Apagar este arquivo da biblioteca?'{% endif %});">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="draft_id" value="{{ item.id }}">
                 <input type="hidden" name="confirm_delete" value="yes">
                 {% if published_before %}<input type="hidden" name="confirm_duplicate_retire" value="yes">{% endif %}
-                {% if is_active %}<input type="hidden" name="confirm_live_retire" value="yes">{% endif %}
+                {% if is_live_jar %}<input type="hidden" name="confirm_live_retire" value="yes">{% endif %}
                 {% if meta.get('owner_pilot') %}
                 <input type="hidden" name="confirm_owner_pilot_retire" value="yes">
                 {% endif %}
-                <button type="submit" class="hpub-delete-button">{{ "Apagar e retirar do Bootstrap" if is_active else "Apagar" }}</button>
+                <button type="submit" class="hpub-delete-button">{{ "Apagar e retirar da distribuição" if is_live_jar else "Apagar" }}</button>
               </form>
               {% endif %}
               {% if can_publish or can_delete %}
@@ -145,13 +146,13 @@
                         data-newest="{{ '1' if loop.first else '0' }}"
                         data-published="{{ '1' if is_active or is_duplicate or is_history else '0' }}"
                         data-duplicate="{{ '1' if published_before else '0' }}"
-                        data-active="{{ '1' if is_active else '0' }}"
+                        data-active="{{ '1' if is_live_jar else '0' }}"
                         data-owner-pilot="{{ '1' if meta.get('owner_pilot') else '0' }}">
                   <option value="">Não alterar</option>
                   {% if can_publish %}<option value="publish">{{ "Restaurar versão" if is_history else "Publicar atualização" }}</option>{% endif %}
                   {% if can_delete %}
-                    {% if is_active %}
-                    <option value="delete_active">Apagar e retirar do Bootstrap</option>
+                    {% if is_live_jar %}
+                    <option value="delete_active">Apagar e retirar da distribuição</option>
                     {% else %}
                     <option value="delete">{{ "Apagar cópia repetida" if is_duplicate else "Apagar da biblioteca" }}</option>
                     {% endif %}
