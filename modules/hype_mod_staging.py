@@ -997,19 +997,53 @@ def register_mod_release_routes(bp, is_admin, registrar_log, db=None):
                     draft_id=existing["id"], duplicate=True, auto_published=True
                 )
             if legacy_client:
+                from modules.hype_client_legacy_auto import signed_current
+                # Explicit re-upload of the newest, previously retired Client
+                # is a publication decision: restore it only after exact-byte
+                # verification. Never silently restore an older withdrawn JAR.
+                newest = next(
+                    (item for item in previous if item.get("module_id") == "hypeclient"), None
+                )
+                if newest is None or str(newest["id"]) != str(existing["id"]):
+                    flash("Este JAR é uma versão antiga. Envie um novo HYPE Client.", "erro")
+                    return respond_to_library(draft_id=existing["id"], duplicate=True)
+                old_meta = dict(existing.get("meta") or {})
                 try:
-                    from modules.hype_client_legacy_auto import signed_current
-                    current, _number, _signed = signed_current(db)
-                    if str(current["id"]) == str(existing["id"]):
-                        flash("Este HYPE Client já é a versão oferecida ao atualizador.", "sucesso")
-                        return respond_to_library(
-                            draft_id=existing["id"], duplicate=True, auto_published=True,
-                        )
+                    assert_private_bucket(db.storage)
+                    stored = db.storage.from_(BUCKET).download(existing["storage_path"])
+                    validate_binary(stored, expected_sha=report["sha256"])
+                    if stored != raw:
+                        raise InvalidJar("O JAR guardado não corresponde ao reenvio.")
+                    if not old_meta.get("library_upload") or (
+                            old_meta.get("bootstrap_retired")
+                            or old_meta.get("private_library_retired")):
+                        restored_meta = dict(old_meta, library_upload=True)
+                        restored_meta.pop("bootstrap_retired", None)
+                        restored_meta.pop("private_library_retired", None)
+                        written = (db.table(TABLE).update({"meta": restored_meta})
+                                   .eq("id", existing["id"]).eq("sha256", report["sha256"])
+                                   .eq("status", existing["status"]).execute().data or [])
+                        if len(written) != 1:
+                            raise InvalidJar("O arquivo mudou; tente novamente.")
+                    active, _release, _manifest = signed_current(db)
+                    if str(active["id"]) != str(existing["id"]):
+                        raise InvalidJar("O HYPE Client enviado não ficou ativo.")
                 except Exception:
-                    pass
-                flash("Este JAR já existe, mas não é a versão ativa. "
-                      "Para atualizar, envie um JAR novo do HYPE Client.", "erro")
-                return respond_to_library(draft_id=existing["id"], duplicate=True)
+                    try:
+                        db.table(TABLE).update({"meta": old_meta}).eq(
+                            "id", existing["id"]
+                        ).eq("sha256", report["sha256"]).execute()
+                    except Exception:
+                        from flask import current_app
+                        current_app.logger.exception("Falha ao restaurar metadados do Client")
+                    flash("Não foi possível ativar este HYPE Client no canal "
+                          "compatível. A versão anterior foi preservada.", "erro")
+                    return respond_to_library(draft_id=existing["id"], duplicate=True)
+                flash("HYPE Client verificado e ativado na distribuição compatível. "
+                      "Nenhum JAR duplicado foi criado.", "sucesso")
+                return respond_to_library(
+                    draft_id=existing["id"], duplicate=True, auto_published=True,
+                )
             flash(
                 "Este arquivo já está na biblioteca. Nenhum arquivo foi apagado ou alterado. "
                 "Para atualizar, envie um JAR com conteúdo diferente.",
