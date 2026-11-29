@@ -1,7 +1,7 @@
 {% extends 'hype_app_base.html' %}
 {% block title %}HYPE | Mods{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{{ url_for('static', filename='hype_publish_center.css') }}?v=11">
+<link rel="stylesheet" href="{{ url_for('static', filename='hype_publish_center.css') }}?v=12">
 <section class="hpub-page" id="hpub-app">
   <div class="hpub-shell">
     <header class="hpub-top">
@@ -26,6 +26,7 @@
             <span id="hpub-upload-file-note">Vários JARs Fabric · até 10 MiB por arquivo</span>
           </label>
           <input id="hpub-quick-file" name="jar" type="file" accept=".jar,application/java-archive" multiple>
+          <input id="hpub-replace-file" type="file" accept=".jar,application/java-archive" hidden aria-label="Selecionar novo JAR para substituição privada">
           {% if quick_publish_enabled %}
           <label class="hpub-upload-check"><input type="checkbox" id="hpub-publish-new"> Publicar os novos arquivos no Bootstrap ao salvar (JAR original público)</label>
           {% endif %}
@@ -57,7 +58,8 @@
 
     <section class="hpub-library" aria-labelledby="hpub-library-title">
       <h2 id="hpub-library-title">Arquivos por mod</h2>
-      <p class="hpub-library-help"><strong>Ativo no Bootstrap:</strong> é a versão que o atualizador entrega agora. <strong>Apagar e retirar</strong> remove essa versão do catálogo; mods já instalados no PC não são desinstalados automaticamente. Nenhum arquivo será apagado sem confirmação.</p>
+      <p class="hpub-library-help"><strong>Substituir JAR:</strong> envia uma nova versão do mesmo mod para a biblioteca privada, sem apagar a anterior e sem publicar no catálogo público. Jogadores com permissão recebem a nova versão pela sincronização segura do Bootstrap. A instalação ocorre após fechar o Minecraft.</p>
+      <p class="hpub-library-help"><strong>Ativo no Bootstrap:</strong> indica uma publicação no canal legado. Remover um arquivo vinculado a outra release assinada continua bloqueado por segurança.</p>
       {% for mod_id, mod_files in drafts|groupby('module_id') %}
       <details class="hpub-folder" data-hpub-mod-folder {% if mod_id == 'hypeclient' %}open{% endif %}>
         <summary>
@@ -98,6 +100,12 @@
                  class="hpub-small-button" target="_blank" rel="noopener">Analisar</a>
               <a href="{{ url_for('hype_mod_admin.mod_release_library_analyze', draft_id=item.id, formato='pacote') }}"
                  class="hpub-small-button">JAR + relatório</a>
+              {% if item.private_latest|default(false) %}
+              <button type="button" class="hpub-small-button hpub-replace-button"
+                      data-hpub-replace data-mod-id="{{ item.module_id }}"
+                      data-mod-name="{{ item.display_name or item.module_id }}">Substituir JAR</button>
+              <span class="hpub-file-status hpub-status-private">Mais recente · biblioteca privada</span>
+              {% endif %}
               {% if is_active %}
               <span class="hpub-file-status hpub-status-active">✓ Ativo no Bootstrap</span>
               {% elif is_duplicate %}
@@ -175,5 +183,5 @@
     {% endif %}
   </div>
 </section>
-<script src="{{ url_for('static', filename='hype_publish_center.js') }}?v=10" defer></script>
+<script src="{{ url_for('static', filename='hype_publish_center.js') }}?v=11" defer></script>
 {% endblock %}
