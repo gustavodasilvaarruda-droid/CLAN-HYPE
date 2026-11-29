@@ -20,7 +20,7 @@ ALLOWED = frozenset({"hypeclient", "hypebootstrap"})
 FIELDS = ("mod_id", "version", "url", "sha256", "size", "minecraft", "channel")
 ROOT = "https://clan-hype.onrender.com/hype-universal"
 MAX_JAR = 15 * 1024 * 1024
-PATH = re.compile(r"([a-z][a-z0-9_-]{1,63})/[0-9a-f]{32}/([0-9a-f]{64})\\.jar\\Z")
+PATH = re.compile(r"([a-z][a-z0-9_-]{1,63})/[0-9a-f]{32}/([0-9a-f]{64})\.jar\Z")
 
 def _enabled():
     return os.getenv("HYPE_UNIVERSAL_UPDATE_ENABLED", "").strip().lower() in ("1", "true", "yes")
@@ -97,7 +97,7 @@ def _canonical(row):
         "minecraft": "1.21.1",
         "channel": "stable",
     }
-    return ("".join(f"{key}={fields[key]}\\n" for key in FIELDS)).encode("ascii")
+    return ("".join(f"{key}={fields[key]}\n" for key in FIELDS)).encode("ascii")
 
 def register_routes(bp):
     @bp.get("/hype-universal/manifest/<mod_id>.properties")
@@ -114,7 +114,7 @@ def register_routes(bp):
         except Exception:
             current_app.logger.exception("Universal signing unavailable")
             abort(503)
-        body = canonical + f"signature={signature}\\n".encode("ascii")
+        body = canonical + f"signature={signature}\n".encode("ascii")
         response = make_response(body, 200)
         response.headers["Content-Type"] = "text/plain; charset=ascii"
         response.headers["Cache-Control"] = "no-store, max-age=0"
