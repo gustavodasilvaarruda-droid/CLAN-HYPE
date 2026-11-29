@@ -66,7 +66,7 @@
 .hpub-batch-choice{display:none;min-width:174px;flex-direction:column;gap:5px;font-size:.75rem;color:#c9c2b7}
 .hpub-batch-select{width:100%;min-height:38px;padding:7px 10px;border-radius:10px;border:1px solid rgba(219,175,96,.48);background:#151c27;color:#f2dba9;font:inherit;font-size:.83rem}
 .hpub-js-enhanced .hpub-batch-choice{display:flex}
-.hpub-js-enhanced .hpub-jar-actions>form{display:none}
+.hpub-js-enhanced .hpub-jar-actions>form:not(.hpub-direct-delete){display:none}
 .hpub-js-enhanced #hpub-submit-upload{display:none}
 .hpub-js-enhanced .hpub-batch-choice select:focus-visible{outline:2px solid #f4d88d;outline-offset:2px}
 .hpub-js-enhanced[aria-busy=true] .hpub-batch-controls button{cursor:wait;opacity:.62}
@@ -82,3 +82,7 @@
 /* Private replacement is distinct from public release and destructive delete. */
 .hpub-replace-button{border-color:rgba(125,208,183,.64);background:rgba(51,132,106,.16);color:#c5f1df}
 .hpub-status-private{color:#c5f1df;background:rgba(51,132,106,.12);border-color:rgba(125,208,183,.24)}
+
+/* Direct per-file delete stays visible next to historical JARs. */
+.hpub-direct-delete{display:inline-flex;align-items:center;max-width:100%}
+.hpub-inline-delete-error{color:#ffb5b5;margin:7px 0;font-size:.83rem;line-height:1.4;overflow-wrap:anywhere}
