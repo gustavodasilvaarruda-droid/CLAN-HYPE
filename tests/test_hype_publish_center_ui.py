@@ -56,8 +56,8 @@ class MinimalModLibraryTests(unittest.TestCase):
         self.assertIn('id="hpub-replace-file"', self.html)
         self.assertIn('#hpub-replace-file,#hpub-replace-file[hidden]{display:none!important}', self.css)
         self.assertIn('#hpub-quick-file{position:absolute!important', self.css)
-        self.assertIn('hype_publish_center.css\' }}?v=13', self.html)
-        self.assertIn('hype_publish_center.js\' }}?v=12', self.html)
+        self.assertIn("hype_publish_center.css') }}?v=13", self.html)
+        self.assertIn("hype_publish_center.js') }}?v=12", self.html)
 
     def test_mark_old_never_includes_latest_or_active_jar(self):
         block = self.js.split("root.querySelector('#hpub-mark-deletable')", 1)[1]
