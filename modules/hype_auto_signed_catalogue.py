@@ -195,12 +195,18 @@ def latest_uploaded_mods(db):
             return timestamp if isinstance(timestamp, str) else ""
         rows.sort(key=publication_time, reverse=True)
     for row in rows:
-        if _eligible(row) and row["module_id"] not in seen:
-            release = _release_candidate(row)
-            if release is None:
-                continue
-            result.append(release)
-            seen.add(row["module_id"])
+        mod_id = row.get("module_id")
+        if not isinstance(mod_id, str) or not MOD_ID.fullmatch(mod_id) or mod_id in seen:
+            continue
+        # The newest upload/publication owns the slot, including when retired.
+        # Never silently resurrect an earlier release after an admin withdraws it.
+        seen.add(mod_id)
+        if not _eligible(row):
+            continue
+        release = _release_candidate(row)
+        if release is None:
+            continue
+        result.append(release)
         if len(result) > MAX_MODS:
             raise AutoCatalogUnavailable("Excesso de mods no catalogo")
     return result
