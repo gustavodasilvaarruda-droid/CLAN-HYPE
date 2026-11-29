@@ -43,7 +43,7 @@
              data-publish-url="{{ url_for('hype_mod_admin.mod_release_distribute_bootstrap') if quick_publish_enabled else '' }}"
              data-delete-url="{{ url_for('hype_mod_admin.mod_release_delete') }}">
       <input type="hidden" id="hpub-batch-csrf" value="{{ csrf_token() }}">
-      <p>Marque os arquivos que deseja apagar ou publicar. Você também pode retirar um mod ativo do Bootstrap. Para atualizar, basta enviar o novo JAR do mesmo ID Fabric e publicar: ele substitui o anterior.</p>
+      <p>Marque os arquivos antigos que deseja apagar. Para atualizar um mod ativo, use <strong>Substituir JAR</strong> na pasta dele: a nova versão será enviada à biblioteca privada, sem precisar apagar a atual primeiro.</p>
       <div class="hpub-batch-controls">
         {% if quick_publish_enabled %}
         <button type="button" class="hpub-small-button" id="hpub-mark-newest">Marcar últimas para publicar</button>
