@@ -28,7 +28,7 @@ class LegacyClientAutoTests(unittest.TestCase):
     def setUp(self):
         self.key = Ed25519PrivateKey.generate()
         pem = self.key.private_bytes(
-            Encoding.PEM, PrivateFormat.PKCS8, NoEncryption,
+            Encoding.PEM, PrivateFormat.PKCS8, NoEncryption(),
         )
         public = self.key.public_key().public_bytes(
             Encoding.DER, PublicFormat.SubjectPublicKeyInfo,
@@ -136,7 +136,7 @@ class LegacyClientAutoTests(unittest.TestCase):
             self.assertFalse(result["ok"], result)
             self.assertEqual(self.db.rows, [])
         bad_key = Ed25519PrivateKey.generate().private_bytes(
-            Encoding.PEM, PrivateFormat.PKCS8, NoEncryption,
+            Encoding.PEM, PrivateFormat.PKCS8, NoEncryption(),
         )
         with patch.dict(os.environ, {
             "HYPE_CLIENT_LEGACY_SIGNING_PRIVATE_KEY_PEM_B64":
@@ -153,6 +153,22 @@ class LegacyClientAutoTests(unittest.TestCase):
         self.db.rows[-1]["meta"]["bootstrap_retired"] = {"reason": "owner_removed"}
         self.assertFalse(self.client.get("/hype-updates/health").json["manifest_present"])
         self.assertEqual(self.client.get("/hype-updates/manifest.properties").status_code, 503)
+
+    def test_reupload_newest_retired_jar_reactivates_without_duplicate(self):
+        raw = make_jar(version="1.1", marker="A")
+        self.assertTrue(self.upload(raw)["auto_published"])
+        self.db.rows[-1]["meta"]["library_upload"] = False
+        self.db.rows[-1]["meta"]["bootstrap_retired"] = {"reason": "owner_removed"}
+        self.db.rows[-1]["meta"]["private_library_retired"] = {"reason": "owner_removed"}
+        self.assertFalse(self.client.get("/hype-updates/health").json["manifest_present"])
+        again = self.upload(raw)
+        self.assertTrue(again["ok"], again)
+        self.assertTrue(again["duplicate"], again)
+        self.assertTrue(again["auto_published"], again)
+        self.assertEqual(len(self.db.rows), 1)
+        self.assertEqual(self.db.rows[-1]["meta"]["library_upload"], True)
+        self.assertNotIn("bootstrap_retired", self.db.rows[-1]["meta"])
+        self.assertTrue(self.client.get("/hype-updates/health").json["manifest_present"])
 
     def test_public_legacy_channel_does_not_publish_private_mods(self):
         result = self.upload(make_jar(mod_id="hype_pokedex", updater=False), "pokedex.jar")
