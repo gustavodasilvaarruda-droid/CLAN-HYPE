@@ -460,3 +460,8 @@ def auto_ovo_updates_release(filename):
     response.headers['Cache-Control'] = 'no-store, max-age=0'
     response.headers['X-Content-Type-Options'] = 'nosniff'
     return response
+
+
+# Universal, signed update feed for the Client and Bootstrap only. Disabled by default.
+from modules.hype_universal_feed import register_routes as register_universal_routes
+register_universal_routes(hype_updates_bp)
