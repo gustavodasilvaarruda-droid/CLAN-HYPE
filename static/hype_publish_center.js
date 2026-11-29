@@ -122,7 +122,12 @@
     async function saveAll() {
       if (busy) return;
       const files = [...fileInput.files];
-      const actions = tasks();
+      const actions = tasks().map(task => ({
+        ...task,
+        // If an old/cached page submitted 'delete' for the live JAR,
+        // always use the explicitly confirmed retirement path.
+        action: task.active && task.action === 'delete' ? 'delete_active' : task.action
+      }));
       const error = validateFiles(files);
       if (error) { say(error, true); return; }
       if (!files.length && !actions.length) {
@@ -294,6 +299,12 @@
     root.querySelector('#hpub-mark-deletable')?.addEventListener('click', () => {
       let selected = 0;
       selections().forEach(sel => {
+        // "Marcar antigos" never touches the current JAR, even when
+        // the legacy public catalogue is switched off.
+        if (sel.dataset.active === '1' || sel.dataset.newest === '1') {
+          sel.value = '';
+          return;
+        }
         if ([...sel.options].some(option => option.value === 'delete')) {
           sel.value = 'delete';
           selected++;
@@ -301,7 +312,7 @@
       });
       updateCount();
       if (!selected) {
-        say("Nenhum arquivo antigo selecionável. Para retirar o mod ativo, escolha 'Apagar e retirar do Bootstrap' na pasta dele.", true);
+        say("Nenhum arquivo antigo para apagar. Para excluir o JAR atual, selecione 'Apagar e retirar da distribuição' na pasta dele.", true);
       }
     });
     root.querySelector('#hpub-clear-choices')?.addEventListener('click', () => {
