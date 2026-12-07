@@ -14,11 +14,11 @@ from werkzeug.exceptions import HTTPException
 
 from modules.hype_mod_staging import TABLE, BUCKET, inspect_original, assert_private_bucket
 from modules.hype_auto_signed_catalogue import _load_signing_key
-from modules.hype_signed_release import SHA, VERSION
+from modules.hype_signed_release import SHA, VERSION, PUBLIC_ORIGIN
 
 ALLOWED = frozenset({"hypeclient", "hypebootstrap"})
 FIELDS = ("mod_id", "version", "url", "sha256", "size", "minecraft", "channel")
-ROOT = "https://clan-hype.onrender.com/hype-universal"
+ROOT = PUBLIC_ORIGIN + "/hype-universal"
 MAX_JAR = 15 * 1024 * 1024
 PATH = re.compile(r"([a-z][a-z0-9_-]{1,63})/[0-9a-f]{32}/([0-9a-f]{64})\.jar\Z")
 

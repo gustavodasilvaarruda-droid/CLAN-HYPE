@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives.serialization import load_der_public_key
 
 from modules import hype_signed_release as signed
 
-CATALOGUE_BASE_URL = "https://clan-hype.onrender.com/hype-updates/mods/"
+CATALOGUE_BASE_URL = signed.PUBLIC_ORIGIN + "/hype-updates/mods/"
 MODULE_IDS = frozenset({
     "hypeclient", "hype_pokedex", "hype_breed_calculator",
     "hype_battlefield", "hype_battle_ai", "cobblemonextendedbattleui",

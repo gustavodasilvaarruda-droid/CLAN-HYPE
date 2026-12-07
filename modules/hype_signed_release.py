@@ -6,13 +6,17 @@ private key in the repository, browser, or a Minecraft mod.
 """
 import base64
 import hashlib
+import os
 import re
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.serialization import load_der_public_key
 
 PUBLIC_KEY_DER_B64 = "MCowBQYDK2VwAyEAdCDp8AwxCIKTm4OIJKhO/37OGa/hWus1S7WLOdWgzMY="
 FIELDS = ("release", "version", "url", "sha256", "size", "minecraft", "mod_id", "channel")
-ROOT_URL = "https://clan-hype.onrender.com/hype-updates/releases/"
+PUBLIC_ORIGIN = os.environ.get("HYPE_PUBLIC_ORIGIN", "https://clan-hype.onrender.com").strip()
+if PUBLIC_ORIGIN not in ("https://clan-hype.onrender.com", "https://clan-hype-tifr.onrender.com"):
+    raise RuntimeError("HYPE_PUBLIC_ORIGIN must be an approved HTTPS origin")
+ROOT_URL = PUBLIC_ORIGIN + "/hype-updates/releases/"
 RELEASE_FILE = re.compile(r"hypeclient-r([1-9][0-9]{0,8})\.jar\Z", re.ASCII)
 SHA = re.compile(r"[0-9a-f]{64}\Z", re.ASCII)
 VERSION = re.compile(r"[A-Za-z0-9._+-]{1,120}\Z", re.ASCII)

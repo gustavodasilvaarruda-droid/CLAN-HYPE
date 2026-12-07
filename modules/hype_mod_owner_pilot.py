@@ -9,10 +9,10 @@ from modules.hype_mod_pilot_original import pilot_original_enabled
 from modules.hype_mod_private_releases import BUCKET, DRAFTS, MAX_BYTES, InvalidPrivateRelease
 from modules.hype_mod_staging import assert_private_bucket, inspect_original
 from modules.hype_mod_update_access import MOD_TO_SITE_MODULE
-from modules.hype_signed_release import SHA, VERSION, validate_binary
+from modules.hype_signed_release import SHA, VERSION, validate_binary, PUBLIC_ORIGIN
 
 OWNER_IDS = frozenset((*MOD_TO_SITE_MODULE, "hypeclient"))
-BASE_URL = "https://clan-hype.onrender.com/api/hype/v1/updates/owner-pilot/mods/"
+BASE_URL = PUBLIC_ORIGIN + "/api/hype/v1/updates/owner-pilot/mods/"
 
 
 def owner_pilot_enabled(email=None):

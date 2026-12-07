@@ -19,7 +19,7 @@ from modules.hype_mod_staging import assert_private_bucket
 TABLE = "hype_mod_restricted_releases"
 DRAFTS = "hype_mod_release_drafts"
 BUCKET = "hype-mod-originals"
-BASE_URL = "https://clan-hype.onrender.com/api/hype/v1/updates/mods/"
+BASE_URL = signed.PUBLIC_ORIGIN + "/api/hype/v1/updates/mods/"
 MAX_BYTES = 10 * 1024 * 1024
 REQUIRED_GAME_TESTS = ("game_launch", "menus", "server_connection", "no_crashes")
 
