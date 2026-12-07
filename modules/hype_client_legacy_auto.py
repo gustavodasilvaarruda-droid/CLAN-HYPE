@@ -34,7 +34,7 @@ BUCKET = "hype-mod-originals"
 ORIGIN = datetime(2020, 1, 1, tzinfo=timezone.utc)
 STATES = frozenset(("aguardando_protecao", "em_teste", "pronto_para_aprovacao"))
 PATH_RE = re.compile(r"hypeclient/[a-f0-9]{32}/[a-f0-9]{64}\.jar\Z")
-URL_PREFIX = "https://clan-hype.onrender.com/hype-updates/releases/"
+URL_PREFIX = signed.ROOT_URL
 
 
 class LegacyClientUnavailable(ValueError):
